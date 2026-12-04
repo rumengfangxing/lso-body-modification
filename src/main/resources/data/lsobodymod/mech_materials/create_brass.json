@@ -1,0 +1,14 @@
+{
+  "material_id": "create:brass",
+  "tier": 2,
+  "tint_color": "#E2B149",
+  "finish_preset": "metallic",
+  "scaling": {
+    "base_durability": 200.0,
+    "k_mod": 0.40,
+    "k_hp": 0.30,
+    "base_armor": 3.5,
+    "armor_per_core_eff": 1.00,
+    "attack_speed_bonus": 0.15
+  }
+}

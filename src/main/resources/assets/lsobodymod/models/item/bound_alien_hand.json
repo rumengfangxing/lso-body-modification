@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "lsobodymod:item/bound_alien_hand"
+  }
+}

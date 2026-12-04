@@ -1,0 +1,279 @@
+package com.lsobodymod.client.render;
+
+import com.lsobodymod.LSOBodyMod;
+import com.lsobodymod.api.LimbState;
+import com.lsobodymod.api.LimbTrackType;
+import com.lsobodymod.api.ProstheticSlot;
+import com.lsobodymod.capability.BodyModificationProvider;
+import com.lsobodymod.compat.playeranim.PlayerAnimBridge;
+import com.lsobodymod.compat.tacz.TaczCompat;
+import com.lsobodymod.data.CraftedProstheticMaterialManager;
+import com.lsobodymod.item.BoundAlienHandItem;
+import com.lsobodymod.item.CraftedProstheticItem;
+import com.lsobodymod.logic.ToolHandHandler;
+import com.lsobodymod.registry.ModItems;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.player.Player;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
+import net.minecraftforge.client.event.RegisterColorHandlersEvent;
+import net.minecraftforge.client.event.RenderArmEvent;
+import net.minecraftforge.client.event.RenderHandEvent;
+import net.minecraftforge.client.event.RenderPlayerEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+
+/**
+ * Registers {@link BodyModRenderLayer} on both {@code "default"} and {@code "slim"} player skins,
+ * hides native {@link PlayerModel} limbs when amputated or replaced by prosthetics,
+ * and hooks first-person arm/hand rendering with automatic TACZ firearm yield.
+ */
+public final class ClientRenderEvents {
+    private ClientRenderEvents() {
+    }
+
+    @Mod.EventBusSubscriber(modid = LSOBodyMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+    public static final class ModBusEvents {
+        private ModBusEvents() {
+        }
+
+        @SubscribeEvent
+        public static void onAddLayers(EntityRenderersEvent.AddLayers event) {
+            for (String skin : new String[]{"default", "slim"}) {
+                LivingEntityRenderer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> renderer =
+                        event.getSkin(skin);
+                if (renderer != null) {
+                    renderer.addLayer(new BodyModRenderLayer(renderer, false));
+                    renderer.addLayer(new BodyModRenderLayer(renderer, true));
+                }
+            }
+        }
+
+        @SubscribeEvent
+        public static void onRegisterReloadListeners(RegisterClientReloadListenersEvent event) {
+            event.registerReloadListener((ResourceManagerReloadListener) rm -> {
+                BodyModRenderLayer.clearGeoCache();
+                PlayerAnimBridge.clearCache();
+            });
+        }
+
+        @SubscribeEvent
+        public static void onClientSetup(FMLClientSetupEvent event) {
+            event.enqueueWork(PlayerAnimBridge::init);
+        }
+
+        @SubscribeEvent
+        public static void onRegisterItemColors(RegisterColorHandlersEvent.Item event) {
+            event.register(
+                    (stack, tintIndex) -> {
+                        if (tintIndex != 0) {
+                            return -1;
+                        }
+                        String matId = CraftedProstheticItem.getMaterialId(stack);
+                        var mat = CraftedProstheticMaterialManager.get(matId);
+                        return mat != null ? mat.tintColor() : -1;
+                    },
+                    ModItems.CRAFTED_PROSTHETIC_ARM.get(),
+                    ModItems.CRAFTED_PROSTHETIC_HAND.get(),
+                    ModItems.CRAFTED_PROSTHETIC_LEG.get(),
+                    ModItems.CRAFTED_PROSTHETIC_FOOT.get()
+            );
+        }
+    }
+
+    @Mod.EventBusSubscriber(modid = LSOBodyMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
+    public static final class ForgeBusEvents {
+        private static final ThreadLocal<boolean[]> SAVED_LIMB_VISIBILITY = ThreadLocal.withInitial(() -> null);
+
+        private ForgeBusEvents() {
+        }
+
+        @SubscribeEvent(priority = EventPriority.LOWEST)
+        public static void onRenderPlayerPre(RenderPlayerEvent.Pre event) {
+            if (!(event.getEntity() instanceof AbstractClientPlayer player) || player.isInvisible()) {
+                return;
+            }
+            PlayerModel<AbstractClientPlayer> model = event.getRenderer().getModel();
+            boolean[] saved = new boolean[]{
+                    model.leftArm.visible, model.leftSleeve.visible,
+                    model.rightArm.visible, model.rightSleeve.visible,
+                    model.leftLeg.visible, model.leftPants.visible,
+                    model.rightLeg.visible, model.rightPants.visible
+            };
+            SAVED_LIMB_VISIBILITY.set(saved);
+
+            BodyModificationProvider.get(player).ifPresent(cap -> {
+                if (shouldHideNativeLimb(cap.getLimbState(ProstheticSlot.LEFT_ARM))) {
+                    model.leftArm.visible = false;
+                    model.leftSleeve.visible = false;
+                }
+                if (shouldHideNativeLimb(cap.getLimbState(ProstheticSlot.RIGHT_ARM))) {
+                    model.rightArm.visible = false;
+                    model.rightSleeve.visible = false;
+                }
+                if (shouldHideNativeLimb(cap.getLimbState(ProstheticSlot.LEFT_LEG))) {
+                    model.leftLeg.visible = false;
+                    model.leftPants.visible = false;
+                }
+                if (shouldHideNativeLimb(cap.getLimbState(ProstheticSlot.RIGHT_LEG))) {
+                    model.rightLeg.visible = false;
+                    model.rightPants.visible = false;
+                }
+            });
+        }
+
+        @SubscribeEvent(priority = EventPriority.HIGHEST)
+        public static void onRenderPlayerPost(RenderPlayerEvent.Post event) {
+            boolean[] saved = SAVED_LIMB_VISIBILITY.get();
+            if (saved == null) {
+                return;
+            }
+            SAVED_LIMB_VISIBILITY.remove();
+            PlayerModel<AbstractClientPlayer> model = event.getRenderer().getModel();
+            model.leftArm.visible = saved[0];
+            model.leftSleeve.visible = saved[1];
+            model.rightArm.visible = saved[2];
+            model.rightSleeve.visible = saved[3];
+            model.leftLeg.visible = saved[4];
+            model.leftPants.visible = saved[5];
+            model.rightLeg.visible = saved[6];
+            model.rightPants.visible = saved[7];
+        }
+
+        @SubscribeEvent
+        public static void onRenderArm(RenderArmEvent event) {
+            AbstractClientPlayer player = event.getPlayer();
+            if (player == null || TaczCompat.isHoldingGun(player)) {
+                return;
+            }
+            HumanoidArm arm = event.getArm();
+            ProstheticSlot armSlot = arm == HumanoidArm.LEFT ? ProstheticSlot.LEFT_ARM : ProstheticSlot.RIGHT_ARM;
+            boolean hideNative = BodyModificationProvider.get(player)
+                    .map(cap -> shouldHideNativeLimb(cap.getLimbState(armSlot)))
+                    .orElse(false);
+            if (hideNative) {
+                event.setCanceled(true);
+            }
+            if (BodyModRenderLayer.hasFirstPersonOverlay(player, arm)) {
+                BodyModRenderLayer.renderFirstPersonArm(
+                        event.getPoseStack(),
+                        event.getMultiBufferSource(),
+                        event.getPackedLight(),
+                        player,
+                        arm
+                );
+            }
+        }
+
+        @SubscribeEvent
+        public static void onRenderHand(RenderHandEvent event) {
+            AbstractClientPlayer player = Minecraft.getInstance().player;
+            if (player == null || TaczCompat.isHoldingGun(player)) {
+                return;
+            }
+            if (event.getHand() != InteractionHand.OFF_HAND
+                    || !(event.getItemStack().getItem() instanceof BoundAlienHandItem)) {
+                return;
+            }
+            HumanoidArm mainArm = player.getMainArm();
+            HumanoidArm arm = mainArm.getOpposite();
+            if (!BodyModRenderLayer.hasFirstPersonProstheticOrAmputation(player, arm)) {
+                return;
+            }
+            event.setCanceled(true);
+
+            PoseStack poseStack = event.getPoseStack();
+            float f = arm == HumanoidArm.RIGHT ? 1.0F : -1.0F;
+            float swing = event.getSwingProgress();
+            float f1 = Mth.sqrt(swing);
+            float f2 = -0.3F * Mth.sin(f1 * (float) Math.PI);
+            float f3 = 0.4F * Mth.sin(f1 * ((float) Math.PI * 2.0F));
+            float f4 = -0.4F * Mth.sin(swing * (float) Math.PI);
+
+            poseStack.pushPose();
+            poseStack.translate(f * (f2 + 0.64000005F), f3 - 0.6F - event.getEquipProgress() * 0.6F, f4 - 0.71999997F);
+            poseStack.mulPose(Axis.YP.rotationDegrees(f * 45.0F));
+            float f5 = Mth.sin(swing * swing * (float) Math.PI);
+            float f6 = Mth.sin(f1 * (float) Math.PI);
+            poseStack.mulPose(Axis.YP.rotationDegrees(f * f6 * 70.0F));
+            poseStack.mulPose(Axis.ZP.rotationDegrees(f * f5 * -20.0F));
+
+            // 挖掘时让第一人称工具手前探并高频微振
+            Minecraft mc = Minecraft.getInstance();
+            if (ToolHandHandler.isToolHandActive(player)
+                    && mc.gameMode != null
+                    && mc.gameMode.isDestroying()) {
+                float age = player.tickCount + mc.getFrameTime();
+                poseStack.translate(f * -0.18F, 0.10F + 0.015F * Mth.sin(age * 2.8F), -0.18F + 0.02F * Mth.cos(age * 2.8F));
+                poseStack.mulPose(Axis.XP.rotationDegrees(-18.0F + 4.0F * Mth.sin(age * 2.4F)));
+            }
+
+            // 与原版 ItemInHandRenderer.renderPlayerArm 完全一致的 Y-down 手臂空间变换
+            poseStack.translate(f * -1.0F, 3.6F, 3.5F);
+            poseStack.mulPose(Axis.ZP.rotationDegrees(f * 120.0F));
+            poseStack.mulPose(Axis.XP.rotationDegrees(200.0F));
+            poseStack.mulPose(Axis.YP.rotationDegrees(f * -135.0F));
+            poseStack.translate(f * 5.6F, 0.0F, 0.0F);
+
+            ProstheticSlot armSlot = arm == HumanoidArm.LEFT ? ProstheticSlot.LEFT_ARM : ProstheticSlot.RIGHT_ARM;
+            boolean hideNativeArm = BodyModificationProvider.get(player)
+                    .map(cap -> shouldHideNativeLimb(cap.getLimbState(armSlot)))
+                    .orElse(false);
+            if (!hideNativeArm && mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer playerRenderer) {
+                if (arm == HumanoidArm.RIGHT) {
+                    playerRenderer.renderRightHand(poseStack, event.getMultiBufferSource(), event.getPackedLight(), player);
+                } else {
+                    playerRenderer.renderLeftHand(poseStack, event.getMultiBufferSource(), event.getPackedLight(), player);
+                }
+            } else {
+                BodyModRenderLayer.renderFirstPersonArm(
+                        poseStack,
+                        event.getMultiBufferSource(),
+                        event.getPackedLight(),
+                        player,
+                        arm
+                );
+            }
+            poseStack.popPose();
+        }
+
+        @SubscribeEvent
+        public static void onClientTick(TickEvent.ClientTickEvent event) {
+            if (event.phase != TickEvent.Phase.END) {
+                return;
+            }
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level != null) {
+                for (Player p : mc.level.players()) {
+                    if (p instanceof AbstractClientPlayer clientPlayer) {
+                        PlayerAnimBridge.updatePlayerAnim(clientPlayer);
+                    }
+                }
+            }
+        }
+
+        @SubscribeEvent
+        public static void onClientLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+            PlayerAnimBridge.clearCache();
+        }
+
+        private static boolean shouldHideNativeLimb(LimbState state) {
+            return state != null && (state.isAmputated() || state.getTrackType() != LimbTrackType.NATIVE_FLESH);
+        }
+    }
+}

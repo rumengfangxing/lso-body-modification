@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "lsobodymod:item/mech_drive_shaft_arm"
+  }
+}

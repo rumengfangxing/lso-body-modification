@@ -1,0 +1,19 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.lsobodymod.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "lsobodymod.refmap.json",
+  "mixins": [
+    "BodyDamageUtilInternalMixin",
+    "AbstractContainerMenuHandMixin",
+    "ServerGamePacketListenerHandMixin",
+    "PlayerPoseMixin"
+  ],
+  "client": [
+    "BodyHealthScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

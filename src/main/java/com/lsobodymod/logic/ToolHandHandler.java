@@ -1,0 +1,279 @@
+package com.lsobodymod.logic;
+
+import com.lsobodymod.LSOBodyMod;
+import com.lsobodymod.api.IBodyModificationCapability;
+import com.lsobodymod.capability.BodyModificationProvider;
+import com.lsobodymod.compat.create.CreateIntegrationBridge;
+import com.lsobodymod.item.BoundAlienHandItem;
+import com.lsobodymod.network.ModNetwork;
+import com.lsobodymod.network.SyncBodyModificationPacket;
+import com.lsobodymod.registry.ModItems;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.registries.ForgeRegistries;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Queue;
+import java.util.Set;
+
+/**
+ * Handles contextual mining, whole-tree log felling, and mainhand Create single-slot
+ * processing when {@code mech_tool_hand} is locked into the offhand and powered by SU.
+ */
+@Mod.EventBusSubscriber(modid = LSOBodyMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class ToolHandHandler {
+    private static final int MAX_TREE_LOGS = 64;
+    private static final int MAX_TREE_HORIZONTAL_RADIUS = 4;
+    private static final ThreadLocal<Boolean> FELLING_IN_PROGRESS = ThreadLocal.withInitial(() -> false);
+
+    private ToolHandHandler() {
+    }
+
+    /**
+     * Returns true when {@code player} has {@code mech_tool_hand} bound in offhand and SU &gt; 0.
+     */
+    public static boolean isToolHandActive(Player player) {
+        if (player == null) {
+            return false;
+        }
+        ItemStack offhand = player.getOffhandItem();
+        if (!BoundAlienHandItem.isBoundAlienHand(offhand)) {
+            return false;
+        }
+        CompoundTag tag = offhand.getTag();
+        String sourceItem = tag != null ? tag.getString(BoundAlienHandItem.TAG_SOURCE_ITEM) : "";
+        ResourceLocation toolHandId = ForgeRegistries.ITEMS.getKey(ModItems.MECH_TOOL_HAND.get());
+        if (toolHandId == null || !toolHandId.toString().equals(sourceItem)) {
+            return false;
+        }
+        IBodyModificationCapability cap = BodyModificationProvider.get(player).resolve().orElse(null);
+        return cap != null && PowerAndCoreLogic.getAvailableSU(player, cap) > 0.0f;
+    }
+
+    @SubscribeEvent
+    public static void onBreakSpeed(PlayerEvent.BreakSpeed event) {
+        Player player = event.getEntity();
+        BlockPos pos = event.getPosition().orElse(BlockPos.ZERO);
+        if (event.getState().getDestroySpeed(player.level(), pos) < 0.0f) {
+            return;
+        }
+        if (!isToolHandActive(player)) {
+            return;
+        }
+        IBodyModificationCapability cap = BodyModificationProvider.get(player).resolve().orElse(null);
+        float rStress = cap != null ? PowerAndCoreLogic.getSurplusStressFactor(player, cap) : 0.0f;
+        float multiplier = 2.0f + 4.0f * rStress;
+        float minSpeed = 6.0f + 8.0f * rStress;
+        event.setNewSpeed(Math.max(event.getNewSpeed() * multiplier, minSpeed));
+
+        if (player instanceof ServerPlayer serverPlayer && cap != null) {
+            int targetAnim = event.getState().is(BlockTags.LOGS) ? 2 : 1;
+            boolean stateChanged = cap.getToolHandAnimState() != targetAnim;
+            cap.setToolHandAnimState(targetAnim);
+            cap.setToolHandAnimTicks(6);
+            if (stateChanged) {
+                cap.markDirty();
+                ModNetwork.sendToTrackingAndSelf(serverPlayer,
+                        new SyncBodyModificationPacket(serverPlayer.getId(), cap.serializeNBT()));
+                cap.setDirty(false);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onHarvestCheck(PlayerEvent.HarvestCheck event) {
+        Player player = event.getEntity();
+        if (event.getTargetBlock().getDestroySpeed(player.level(), BlockPos.ZERO) < 0.0f) {
+            return;
+        }
+        if (isToolHandActive(player)) {
+            event.setCanHarvest(true);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onBlockBreak(BlockEvent.BreakEvent event) {
+        if (FELLING_IN_PROGRESS.get()) {
+            return;
+        }
+        Player player = event.getPlayer();
+        if (player == null || player.level().isClientSide() || player.isShiftKeyDown()) {
+            return;
+        }
+        if (!(player.level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        if (!event.getState().is(BlockTags.LOGS) || !isToolHandActive(player)) {
+            return;
+        }
+
+        FELLING_IN_PROGRESS.set(true);
+        try {
+            fellConnectedLogs(serverLevel, event.getPos(), player);
+        } finally {
+            FELLING_IN_PROGRESS.set(false);
+        }
+    }
+
+    private static void fellConnectedLogs(ServerLevel level, BlockPos origin, Player player) {
+        Queue<BlockPos> queue = new ArrayDeque<>();
+        Set<BlockPos> visited = new HashSet<>();
+        List<BlockPos> candidates = new ArrayList<>();
+        visited.add(origin);
+
+        boolean hasNaturalLeaf = hasAdjacentNaturalLeaf(level, origin);
+        enqueueNeighborLogs(level, origin, origin, queue, visited);
+
+        while (!queue.isEmpty() && candidates.size() < MAX_TREE_LOGS) {
+            BlockPos pos = queue.poll();
+            BlockState state = level.getBlockState(pos);
+            if (!state.is(BlockTags.LOGS)) {
+                continue;
+            }
+            candidates.add(pos);
+            if (!hasNaturalLeaf && hasAdjacentNaturalLeaf(level, pos)) {
+                hasNaturalLeaf = true;
+            }
+            enqueueNeighborLogs(level, origin, pos, queue, visited);
+        }
+
+        if (!hasNaturalLeaf) {
+            return;
+        }
+
+        for (BlockPos pos : candidates) {
+            if (!level.getBlockState(pos).is(BlockTags.LOGS)) {
+                continue;
+            }
+            if (player instanceof ServerPlayer serverPlayer) {
+                serverPlayer.gameMode.destroyBlock(pos);
+            } else {
+                level.destroyBlock(pos, true, player);
+            }
+        }
+    }
+
+    private static boolean hasAdjacentNaturalLeaf(Level level, BlockPos center) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (dx == 0 && dy == 0 && dz == 0) {
+                        continue;
+                    }
+                    BlockState state = level.getBlockState(center.offset(dx, dy, dz));
+                    if (state.is(BlockTags.LEAVES)
+                            && (!state.hasProperty(LeavesBlock.PERSISTENT) || !state.getValue(LeavesBlock.PERSISTENT))) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static void enqueueNeighborLogs(Level level, BlockPos origin, BlockPos center,
+                                            Queue<BlockPos> queue, Set<BlockPos> visited) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (dx == 0 && dy == 0 && dz == 0) {
+                        continue;
+                    }
+                    BlockPos next = center.offset(dx, dy, dz);
+                    if (next.getY() < origin.getY()
+                            || Math.abs(next.getX() - origin.getX()) > MAX_TREE_HORIZONTAL_RADIUS
+                            || Math.abs(next.getZ() - origin.getZ()) > MAX_TREE_HORIZONTAL_RADIUS) {
+                        continue;
+                    }
+                    if (visited.add(next) && level.getBlockState(next).is(BlockTags.LOGS)) {
+                        queue.add(next);
+                    }
+                }
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
+        if (event.getHand() != InteractionHand.MAIN_HAND) {
+            return;
+        }
+        Player player = event.getEntity();
+        if (!isToolHandActive(player)) {
+            return;
+        }
+        ItemStack mainStack = player.getMainHandItem();
+        if (mainStack.isEmpty()) {
+            return;
+        }
+        if ((mainStack.isEdible() || mainStack.getUseDuration() > 0) && !player.isShiftKeyDown()) {
+            return;
+        }
+        Item targetItem = mainStack.getItem();
+        if (player.getCooldowns().isOnCooldown(targetItem)) {
+            return;
+        }
+
+        if (player.level().isClientSide()) {
+            if (!CreateIntegrationBridge.findSingleSlotRecipes(mainStack, player.level()).isEmpty()) {
+                event.setCancellationResult(InteractionResult.SUCCESS);
+                event.setCanceled(true);
+            }
+            return;
+        }
+
+        IBodyModificationCapability cap = BodyModificationProvider.get(player).resolve().orElse(null);
+        int recipeIndex = cap != null ? cap.getToolHandRecipeIndex() : 0;
+        List<ItemStack> results = CreateIntegrationBridge.processSingleSlotResults(mainStack, player.level(), recipeIndex);
+        if (results.isEmpty()) {
+            return;
+        }
+
+        if (!player.getAbilities().instabuild) {
+            mainStack.shrink(1);
+        }
+        for (ItemStack out : results) {
+            if (!out.isEmpty()) {
+                player.getInventory().placeItemBackInInventory(out);
+            }
+        }
+        player.getCooldowns().addCooldown(targetItem, 4);
+        player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.GRINDSTONE_USE, SoundSource.PLAYERS, 0.5f, 1.15f);
+        if (cap != null) {
+            cap.setToolHandAnimState(3);
+            cap.setToolHandAnimTicks(10);
+            cap.markDirty();
+            if (player instanceof ServerPlayer serverPlayer) {
+                ModNetwork.sendToTrackingAndSelf(serverPlayer,
+                        new SyncBodyModificationPacket(serverPlayer.getId(), cap.serializeNBT()));
+                cap.setDirty(false);
+            }
+        }
+        event.setCancellationResult(InteractionResult.SUCCESS);
+        event.setCanceled(true);
+    }
+}

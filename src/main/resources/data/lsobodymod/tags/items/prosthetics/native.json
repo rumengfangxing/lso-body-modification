@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "lsobodymod:native_arm",
+    "lsobodymod:native_hand",
+    "lsobodymod:native_leg",
+    "lsobodymod:native_foot"
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "lsobodymod:test_mech_interface",
+    "lsobodymod:silk_tendon_interface"
+  ]
+}

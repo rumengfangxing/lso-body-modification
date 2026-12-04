@@ -1,0 +1,66 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="ARR"
+
+[[mods]]
+modId="lsobodymod"
+version="0.1.0"
+displayName="LSO Body Modification"
+authors="Fungal Infection Blasphemy Team"
+description='''Body modification, prosthetics, organs, and dual-track limb health addon for Legendary Survival Overhaul.'''
+
+[[dependencies.lsobodymod]]
+    modId="forge"
+    mandatory=true
+    versionRange="[47.4.0,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.lsobodymod]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.20.1, 1.21)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.lsobodymod]]
+    modId="legendarysurvivaloverhaul"
+    mandatory=true
+    versionRange="[1.20.1-2.4.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.lsobodymod]]
+    modId="geckolib"
+    mandatory=true
+    versionRange="[4.8.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.lsobodymod]]
+    modId="curios"
+    mandatory=false
+    versionRange="[5.14.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.lsobodymod]]
+    modId="create"
+    mandatory=false
+    versionRange="[0.5.1,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.lsobodymod]]
+    modId="tacz"
+    mandatory=false
+    versionRange="[1.0.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.lsobodymod]]
+    modId="playeranimator"
+    mandatory=false
+    versionRange="[1.0.0,)"
+    ordering="AFTER"
+    side="CLIENT"

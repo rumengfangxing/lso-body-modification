@@ -1,0 +1,244 @@
+package com.lsobodymod.logic;
+
+import com.lsobodymod.api.IBodyModificationCapability;
+import com.lsobodymod.api.InterfaceNature;
+import com.lsobodymod.api.InterfaceSlot;
+import com.lsobodymod.api.LimbSide;
+import com.lsobodymod.api.LimbState;
+import com.lsobodymod.api.LimbTrackType;
+import com.lsobodymod.api.OrganMountState;
+import com.lsobodymod.api.ProstheticSlot;
+import com.lsobodymod.capability.BodyModificationCapability;
+import com.lsobodymod.registry.ModTags;
+import net.minecraft.world.item.ItemStack;
+
+/**
+ * Pure compatibility validation rules for prosthetics, organ interfaces, and organs.
+ */
+public final class SlotCompatibilityValidator {
+    private SlotCompatibilityValidator() {
+    }
+
+    /**
+     * Checks whether a prosthetic item can be installed into {@code slot}.
+     * Enforces prosthetic tag membership and the §4 opposite-hand dexterity rule for alien hands.
+     */
+    public static boolean canInstallProsthetic(IBodyModificationCapability cap, ProstheticSlot slot, ItemStack stack) {
+        if (cap == null || slot == null || stack == null || stack.isEmpty()) {
+            return false;
+        }
+        LimbState targetState = cap.getLimbState(slot);
+        if (targetState.getTrackType() != LimbTrackType.AMPUTATED) {
+            return false;
+        }
+        if (slot.isHand()) {
+            ProstheticSlot parentArm = slot.getSide() == LimbSide.LEFT
+                    ? ProstheticSlot.LEFT_ARM
+                    : ProstheticSlot.RIGHT_ARM;
+            if (cap.getLimbState(parentArm).isAmputated()) {
+                return false;
+            }
+        } else if (slot.isFoot()) {
+            ProstheticSlot parentLeg = slot.getSide() == LimbSide.LEFT
+                    ? ProstheticSlot.LEFT_LEG
+                    : ProstheticSlot.RIGHT_LEG;
+            if (cap.getLimbState(parentLeg).isAmputated()) {
+                return false;
+            }
+        }
+        boolean isNative = stack.is(ModTags.Items.NATIVE_LIMBS);
+        boolean isBio = stack.is(ModTags.Items.PROSTHETICS_BIO);
+        boolean isMech = stack.is(ModTags.Items.PROSTHETICS_MECH);
+        if (!isNative && !isBio && !isMech) {
+            return false;
+        }
+        if (!matchesProstheticSlotTag(slot, stack)) {
+            return false;
+        }
+
+        // Mechanical arms cannot be installed if shoulder or forearm still has a bionic interface.
+        // Arms with NO_INTERFACE_ARM cannot be installed if shoulder or forearm still has any interface.
+        if (slot.isArm() && (isMech || stack.is(ModTags.Items.NO_INTERFACE_ARM))) {
+            boolean rejectAllInterfaces = stack.is(ModTags.Items.NO_INTERFACE_ARM);
+            for (InterfaceSlot interfaceSlot : InterfaceSlot.values()) {
+                if (interfaceSlot.parentArmSlot() == slot) {
+                    OrganMountState mount = cap.getOrganMount(interfaceSlot);
+                    if (mount.hasInterface()) {
+                        if (rejectAllInterfaces) {
+                            return false;
+                        }
+                        if (BodyModificationCapability.resolveInterfaceNature(mount.getInterfaceStack()) == InterfaceNature.BIONIC) {
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+
+        // §4 Dexterity rule: cannot install an alien hand if the opposite hand is not currently dexterous.
+        if (slot.isHand() && stack.is(ModTags.Items.PROSTHETICS_ALIEN_HAND)) {
+            if (!isHandDexterous(cap, slot.opposite())) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static boolean matchesProstheticSlotTag(ProstheticSlot slot, ItemStack stack) {
+        if (slot.isArm()) {
+            return stack.is(ModTags.Items.PROSTHETIC_SLOT_ARM);
+        }
+        if (slot.isHand()) {
+            return stack.is(ModTags.Items.PROSTHETIC_SLOT_HAND);
+        }
+        if (slot.isLeg()) {
+            return stack.is(ModTags.Items.PROSTHETIC_SLOT_LEG);
+        }
+        if (slot.isFoot()) {
+            return stack.is(ModTags.Items.PROSTHETIC_SLOT_FOOT);
+        }
+        return false;
+    }
+
+    /**
+     * Checks whether the player can strip/amputate the given prosthetic or native limb slot.
+     * Stripping a hand or arm requires the opposite hand to remain dexterous.
+     */
+    public static boolean canStripProsthetic(IBodyModificationCapability cap, ProstheticSlot slot) {
+        if (cap == null || slot == null) {
+            return false;
+        }
+        if (cap.getLimbState(slot).isAmputated()) {
+            return false;
+        }
+        if (slot.isHand() || slot.isArm()) {
+            ProstheticSlot oppositeHand = slot.getSide() == LimbSide.LEFT
+                    ? ProstheticSlot.RIGHT_HAND
+                    : ProstheticSlot.LEFT_HAND;
+            return isHandDexterous(cap, oppositeHand);
+        }
+        return true;
+    }
+
+    /**
+     * Returns true if the given hand slot and its parent arm are present and not occupied by an alien/non-dexterous hand.
+     */
+    public static boolean isHandDexterous(IBodyModificationCapability cap, ProstheticSlot handSlot) {
+        if (cap == null || handSlot == null || !handSlot.isHand()) {
+            return false;
+        }
+        ProstheticSlot parentArm = handSlot.getSide() == LimbSide.LEFT
+                ? ProstheticSlot.LEFT_ARM
+                : ProstheticSlot.RIGHT_ARM;
+        if (cap.getLimbState(parentArm).isAmputated()) {
+            return false;
+        }
+        LimbState state = cap.getLimbState(handSlot);
+        if (state.isAmputated()) {
+            return false;
+        }
+        ItemStack equipped = state.getProstheticStack();
+        return equipped.isEmpty() || !equipped.is(ModTags.Items.PROSTHETICS_ALIEN_HAND);
+    }
+
+    /**
+     * Checks whether an organ interface can be installed into {@code slot}.
+     * Mechanical prosthetic arms reject bionic interfaces; amputated arms cannot host interfaces.
+     */
+    public static boolean canInstallInterface(IBodyModificationCapability cap, InterfaceSlot slot, ItemStack interfaceStack) {
+        if (cap == null || slot == null || interfaceStack == null || interfaceStack.isEmpty()) {
+            return false;
+        }
+        InterfaceNature nature = BodyModificationCapability.resolveInterfaceNature(interfaceStack);
+        if (nature == null) {
+            return false;
+        }
+
+        ProstheticSlot parentArm = slot.parentArmSlot();
+        if (parentArm != null) {
+            LimbState armState = cap.getLimbState(parentArm);
+            if (armState.isAmputated()) {
+                return false;
+            }
+            if (armState.getTrackType() == LimbTrackType.MECH_PROSTHETIC && nature == InterfaceNature.BIONIC) {
+                return false;
+            }
+            ItemStack armStack = armState.getProstheticStack();
+            if (!armStack.isEmpty() && armStack.is(ModTags.Items.NO_INTERFACE_ARM)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Checks whether an organ can be mounted into {@code slot}:
+     * <ol>
+     *     <li>An interface must already be installed in {@code slot}.</li>
+     *     <li>Mechanical interfaces reject biological organs.</li>
+     *     <li>Dual tag match: organ nature tag + anatomical slot tag (including primary/secondary core tags).</li>
+     *     <li>Global uniqueness: the same organ item cannot be mounted in any other {@link InterfaceSlot}.</li>
+     * </ol>
+     */
+    public static boolean canInstallOrgan(IBodyModificationCapability cap, InterfaceSlot slot, ItemStack organStack) {
+        if (cap == null || slot == null || organStack == null || organStack.isEmpty()) {
+            return false;
+        }
+
+        OrganMountState mount = cap.getOrganMount(slot);
+        if (!mount.hasInterface()) {
+            return false;
+        }
+        ProstheticSlot parentArm = slot.parentArmSlot();
+        if (parentArm != null) {
+            LimbState armState = cap.getLimbState(parentArm);
+            if (armState.isAmputated()) {
+                return false;
+            }
+            ItemStack armStack = armState.getProstheticStack();
+            if (!armStack.isEmpty() && armStack.is(ModTags.Items.NO_INTERFACE_ARM)) {
+                return false;
+            }
+        }
+        InterfaceNature nature = BodyModificationCapability.resolveInterfaceNature(mount.getInterfaceStack());
+        if (nature == null) {
+            return false;
+        }
+
+        boolean isBioOrgan = organStack.is(ModTags.Items.ORGANS_BIO);
+        boolean isMechOrgan = organStack.is(ModTags.Items.ORGANS_MECH);
+        if (!isBioOrgan && !isMechOrgan) {
+            return false;
+        }
+        if (isBioOrgan && (!organStack.hasTag() || !organStack.getTag().getBoolean("lsobodymod_purified"))) {
+            return false;
+        }
+        if (nature == InterfaceNature.MECHANICAL && !isMechOrgan) {
+            return false;
+        }
+        if (nature == InterfaceNature.MECHANICAL && isBioOrgan) {
+            return false;
+        }
+
+        boolean slotMatch = organStack.is(slot.getAnatomicalTag())
+                || (slot.isPrimaryCoreSlot() && organStack.is(ModTags.Items.ORGAN_CORE_PRIMARY))
+                || (slot.isSecondaryCoreSlot() && organStack.is(ModTags.Items.ORGAN_CORE_SECONDARY));
+        if (!slotMatch) {
+            return false;
+        }
+
+        for (InterfaceSlot otherSlot : InterfaceSlot.values()) {
+            if (otherSlot == slot) {
+                continue;
+            }
+            ItemStack existing = cap.getOrganMount(otherSlot).getOrganStack();
+            if (!existing.isEmpty() && existing.getItem() == organStack.getItem()) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}

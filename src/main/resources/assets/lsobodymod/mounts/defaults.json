@@ -1,0 +1,40 @@
+{
+  "slots": {
+    "head": {
+      "offset": [0.0, -0.25, 0.0],
+      "rotation": [0.0, 0.0, 0.0],
+      "scale": [1.0, 1.0, 1.0],
+      "mirror": false
+    },
+    "body": {
+      "offset": [0.0, 0.375, 0.0],
+      "rotation": [0.0, 0.0, 0.0],
+      "scale": [1.0, 1.0, 1.0],
+      "mirror": false
+    },
+    "leftArm": {
+      "offset": [0.0625, 0.125, 0.0],
+      "rotation": [0.0, 0.0, 0.0],
+      "scale": [1.0, 1.0, 1.0],
+      "mirror": false
+    },
+    "rightArm": {
+      "offset": [-0.0625, 0.125, 0.0],
+      "rotation": [0.0, 0.0, 0.0],
+      "scale": [1.0, 1.0, 1.0],
+      "mirror": false
+    },
+    "leftLeg": {
+      "offset": [0.0, 0.0, 0.0],
+      "rotation": [0.0, 0.0, 0.0],
+      "scale": [1.0, 1.0, 1.0],
+      "mirror": false
+    },
+    "rightLeg": {
+      "offset": [0.0, 0.0, 0.0],
+      "rotation": [0.0, 0.0, 0.0],
+      "scale": [1.0, 1.0, 1.0],
+      "mirror": false
+    }
+  }
+}

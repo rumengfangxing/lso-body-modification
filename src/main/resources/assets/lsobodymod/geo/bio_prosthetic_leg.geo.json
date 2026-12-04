@@ -1,0 +1,257 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.lsobodymod.bio_prosthetic_leg",
+        "texture_width": 64,
+        "texture_height": 64,
+        "visible_bounds_width": 1.5,
+        "visible_bounds_height": 1.8,
+        "visible_bounds_offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bones": [
+        {
+          "name": "root",
+          "pivot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "name": "thigh_core",
+          "pivot": [
+            0,
+            4.5,
+            0
+          ],
+          "parent": "root",
+          "cubes": [
+            {
+              "origin": [
+                -2,
+                1,
+                -2
+              ],
+              "size": [
+                4,
+                5,
+                4
+              ],
+              "uv": [
+                0,
+                0
+              ]
+            },
+            {
+              "origin": [
+                -1,
+                1.2,
+                -2.4
+              ],
+              "size": [
+                2,
+                4,
+                1
+              ],
+              "uv": [
+                53,
+                6
+              ]
+            },
+            {
+              "origin": [
+                1.6,
+                1.5,
+                -1.5
+              ],
+              "size": [
+                1,
+                4,
+                3
+              ],
+              "inflate": 0.1,
+              "uv": [
+                28,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "name": "sac_pulse",
+          "pivot": [
+            1.2,
+            3.0,
+            -1.2
+          ],
+          "parent": "thigh_core",
+          "cubes": [
+            {
+              "origin": [
+                0.6,
+                1.8,
+                -2.3
+              ],
+              "size": [
+                2,
+                3,
+                2
+              ],
+              "inflate": 0.08,
+              "uv": [
+                45,
+                6
+              ]
+            }
+          ]
+        },
+        {
+          "name": "knee_joint",
+          "pivot": [
+            0,
+            0.2,
+            0
+          ],
+          "parent": "root",
+          "cubes": [
+            {
+              "origin": [
+                -1.5,
+                -1.0,
+                -1.5
+              ],
+              "size": [
+                3,
+                2,
+                3
+              ],
+              "uv": [
+                33,
+                6
+              ]
+            }
+          ]
+        },
+        {
+          "name": "chitin_plate",
+          "pivot": [
+            0,
+            0.2,
+            -1.8
+          ],
+          "parent": "knee_joint",
+          "cubes": [
+            {
+              "origin": [
+                -1.5,
+                -1.2,
+                -2.4
+              ],
+              "size": [
+                3,
+                3,
+                1
+              ],
+              "inflate": 0.12,
+              "rotation": [
+                6,
+                0,
+                0
+              ],
+              "pivot": [
+                0,
+                0.2,
+                -1.8
+              ],
+              "uv": [
+                16,
+                7
+              ]
+            }
+          ]
+        },
+        {
+          "name": "shin_lower",
+          "pivot": [
+            0,
+            -1.0,
+            0
+          ],
+          "parent": "knee_joint",
+          "cubes": [
+            {
+              "origin": [
+                -1.5,
+                -5.0,
+                -1.5
+              ],
+              "size": [
+                3,
+                4,
+                3
+              ],
+              "uv": [
+                16,
+                0
+              ]
+            },
+            {
+              "origin": [
+                -1,
+                -4.5,
+                1.1
+              ],
+              "size": [
+                2,
+                4,
+                2
+              ],
+              "uv": [
+                52,
+                0
+              ]
+            },
+            {
+              "origin": [
+                -2,
+                -6.0,
+                -2.2
+              ],
+              "size": [
+                4,
+                2,
+                4
+              ],
+              "uv": [
+                36,
+                0
+              ]
+            },
+            {
+              "origin": [
+                -1.2,
+                -6.0,
+                -3.0
+              ],
+              "size": [
+                2,
+                1,
+                1
+              ],
+              "uv": [
+                12,
+                0
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

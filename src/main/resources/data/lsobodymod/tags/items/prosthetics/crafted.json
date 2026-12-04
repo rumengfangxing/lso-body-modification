@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "lsobodymod:crafted_prosthetic_arm",
+    "lsobodymod:crafted_prosthetic_hand",
+    "lsobodymod:crafted_prosthetic_leg",
+    "lsobodymod:crafted_prosthetic_foot"
+  ]
+}

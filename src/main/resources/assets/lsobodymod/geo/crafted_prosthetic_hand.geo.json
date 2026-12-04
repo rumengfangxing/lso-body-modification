@@ -1,0 +1,212 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.crafted_prosthetic_hand",
+        "texture_width": 32,
+        "texture_height": 32,
+        "visible_bounds_width": 2,
+        "visible_bounds_height": 2,
+        "visible_bounds_offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bones": [
+        {
+          "name": "root",
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "wrist_cuff",
+          "pivot": [
+            1.0,
+            -6.7,
+            0.0
+          ],
+          "parent": "root",
+          "cubes": [
+            {
+              "origin": [
+                -1.35,
+                -7.6,
+                -2.35
+              ],
+              "size": [
+                4.7,
+                1.8,
+                4.7
+              ],
+              "uv": [
+                0,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "name": "gear_main",
+          "pivot": [
+            3.5,
+            -6.7,
+            0.0
+          ],
+          "parent": "root",
+          "cubes": [
+            {
+              "origin": [
+                3.1,
+                -7.7,
+                -1.0
+              ],
+              "size": [
+                0.8,
+                2.0,
+                2.0
+              ],
+              "uv": [
+                15,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "name": "palm",
+          "pivot": [
+            1.0,
+            -8.6,
+            0.0
+          ],
+          "parent": "root",
+          "cubes": [
+            {
+              "origin": [
+                -0.9,
+                -10.1,
+                -1.8
+              ],
+              "size": [
+                3.8,
+                2.6,
+                3.6
+              ],
+              "uv": [
+                16,
+                4
+              ]
+            }
+          ]
+        },
+        {
+          "name": "piston_rod",
+          "pivot": [
+            1.0,
+            -8.5,
+            1.8
+          ],
+          "parent": "palm",
+          "cubes": [
+            {
+              "origin": [
+                0.5,
+                -9.8,
+                1.6
+              ],
+              "size": [
+                1.0,
+                2.2,
+                0.8
+              ],
+              "uv": [
+                0,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "name": "fingers",
+          "pivot": [
+            1.0,
+            -10.1,
+            -0.6
+          ],
+          "parent": "palm",
+          "cubes": [
+            {
+              "origin": [
+                -0.7,
+                -11.7,
+                -1.6
+              ],
+              "size": [
+                1.0,
+                1.7,
+                1.0
+              ],
+              "uv": [
+                21,
+                0
+              ]
+            },
+            {
+              "origin": [
+                0.5,
+                -11.8,
+                -1.6
+              ],
+              "size": [
+                1.0,
+                1.8,
+                1.0
+              ],
+              "uv": [
+                25,
+                0
+              ]
+            },
+            {
+              "origin": [
+                1.7,
+                -11.6,
+                -1.6
+              ],
+              "size": [
+                1.0,
+                1.6,
+                1.0
+              ],
+              "uv": [
+                28,
+                2
+              ]
+            },
+            {
+              "origin": [
+                -1.2,
+                -10.8,
+                0.2
+              ],
+              "size": [
+                0.9,
+                1.4,
+                1.2
+              ],
+              "uv": [
+                0,
+                7
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

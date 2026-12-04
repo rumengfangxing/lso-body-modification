@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "lsobodymod:native_leg",
+    "lsobodymod:test_bio_prosthetic",
+    "lsobodymod:test_mech_prosthetic",
+    "lsobodymod:crafted_prosthetic_leg"
+  ]
+}

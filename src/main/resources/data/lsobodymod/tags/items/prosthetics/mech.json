@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "lsobodymod:test_mech_prosthetic",
+    "lsobodymod:crafted_prosthetic_arm",
+    "lsobodymod:crafted_prosthetic_hand",
+    "lsobodymod:crafted_prosthetic_leg",
+    "lsobodymod:crafted_prosthetic_foot",
+    "lsobodymod:mech_drive_shaft_arm",
+    "lsobodymod:mech_tool_hand"
+  ]
+}

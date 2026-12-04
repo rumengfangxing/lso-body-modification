@@ -1,0 +1,198 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.lsobodymod.bio_eye_organ",
+        "texture_width": 32,
+        "texture_height": 32,
+        "visible_bounds_width": 0.9,
+        "visible_bounds_height": 0.9,
+        "visible_bounds_offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bones": [
+        {
+          "name": "root",
+          "pivot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "name": "flesh_socket",
+          "pivot": [
+            0,
+            0,
+            0.4
+          ],
+          "parent": "root",
+          "cubes": [
+            {
+              "origin": [
+                -2.5,
+                -2.0,
+                0.0
+              ],
+              "size": [
+                5,
+                4,
+                1
+              ],
+              "uv": [
+                0,
+                0
+              ]
+            },
+            {
+              "origin": [
+                -2.0,
+                1.2,
+                -1.2
+              ],
+              "size": [
+                4,
+                1,
+                2
+              ],
+              "uv": [
+                20,
+                3
+              ]
+            },
+            {
+              "origin": [
+                -2.0,
+                -2.2,
+                -1.2
+              ],
+              "size": [
+                4,
+                1,
+                2
+              ],
+              "uv": [
+                0,
+                5
+              ]
+            }
+          ]
+        },
+        {
+          "name": "pupil_main",
+          "pivot": [
+            0,
+            0,
+            -0.5
+          ],
+          "parent": "root",
+          "cubes": [
+            {
+              "origin": [
+                -1.5,
+                -1.5,
+                -1.6
+              ],
+              "size": [
+                3,
+                3,
+                2
+              ],
+              "uv": [
+                12,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "name": "pupil_upper",
+          "pivot": [
+            1.6,
+            0.9,
+            -0.9
+          ],
+          "parent": "root",
+          "cubes": [
+            {
+              "origin": [
+                1.1,
+                0.4,
+                -1.5
+              ],
+              "size": [
+                1,
+                1,
+                1
+              ],
+              "inflate": 0.1,
+              "uv": [
+                10,
+                5
+              ]
+            }
+          ]
+        },
+        {
+          "name": "pupil_side",
+          "pivot": [
+            -1.6,
+            -0.6,
+            -0.9
+          ],
+          "parent": "root",
+          "cubes": [
+            {
+              "origin": [
+                -2.1,
+                -1.1,
+                -1.5
+              ],
+              "size": [
+                1,
+                1,
+                1
+              ],
+              "inflate": 0.1,
+              "uv": [
+                14,
+                5
+              ]
+            }
+          ]
+        },
+        {
+          "name": "chitin_plate",
+          "pivot": [
+            0,
+            2.0,
+            -0.4
+          ],
+          "parent": "root",
+          "cubes": [
+            {
+              "origin": [
+                -2.0,
+                1.7,
+                -1.0
+              ],
+              "size": [
+                4,
+                1,
+                1
+              ],
+              "uv": [
+                20,
+                0
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
