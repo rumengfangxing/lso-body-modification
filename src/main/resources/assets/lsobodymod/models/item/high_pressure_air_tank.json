@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "lsobodymod:item/mech_back_capacitor"
+    "layer0": "lsobodymod:item/high_pressure_air_tank"
   }
 }

@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "lsobodymod:item/mech_core_secondary"
+    "layer0": "lsobodymod:item/soul_electric_sub_core"
   }
 }

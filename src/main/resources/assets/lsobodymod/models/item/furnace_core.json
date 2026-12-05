@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "lsobodymod:item/mech_core_primary"
+    "layer0": "lsobodymod:item/furnace_core"
   }
 }

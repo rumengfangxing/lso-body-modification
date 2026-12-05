@@ -1,0 +1,277 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.copper_fluid_sac",
+        "texture_width": 64,
+        "texture_height": 64,
+        "visible_bounds_width": 2,
+        "visible_bounds_height": 2,
+        "visible_bounds_offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bones": [
+        {
+          "name": "root",
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "tank_frame",
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "parent": "root",
+          "cubes": [
+            {
+              "origin": [
+                -1.5,
+                1.2,
+                -1.5
+              ],
+              "size": [
+                3.0,
+                1.0,
+                3.0
+              ],
+              "uv": [
+                0,
+                0
+              ],
+              "inflate": -0.04
+            },
+            {
+              "origin": [
+                -1.5,
+                -2.2,
+                -1.5
+              ],
+              "size": [
+                3.0,
+                1.0,
+                3.0
+              ],
+              "uv": [
+                12,
+                0
+              ],
+              "inflate": -0.04
+            },
+            {
+              "origin": [
+                -1.0,
+                -1.5,
+                0.5
+              ],
+              "size": [
+                2.0,
+                3.0,
+                1.0
+              ],
+              "uv": [
+                24,
+                0
+              ],
+              "inflate": -0.05
+            },
+            {
+              "origin": [
+                -1.55,
+                -1.4,
+                -1.55
+              ],
+              "size": [
+                1.0,
+                3.0,
+                1.0
+              ],
+              "uv": [
+                30,
+                0
+              ],
+              "inflate": -0.34
+            },
+            {
+              "origin": [
+                0.55,
+                -1.4,
+                -1.55
+              ],
+              "size": [
+                1.0,
+                3.0,
+                1.0
+              ],
+              "uv": [
+                34,
+                0
+              ],
+              "inflate": -0.34
+            },
+            {
+              "origin": [
+                -1.55,
+                -1.4,
+                0.55
+              ],
+              "size": [
+                1.0,
+                3.0,
+                1.0
+              ],
+              "uv": [
+                38,
+                0
+              ],
+              "inflate": -0.34
+            },
+            {
+              "origin": [
+                0.55,
+                -1.4,
+                0.55
+              ],
+              "size": [
+                1.0,
+                3.0,
+                1.0
+              ],
+              "uv": [
+                42,
+                0
+              ],
+              "inflate": -0.34
+            },
+            {
+              "origin": [
+                -0.5,
+                2.0,
+                -0.5
+              ],
+              "size": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "uv": [
+                46,
+                0
+              ],
+              "inflate": -0.12
+            },
+            {
+              "origin": [
+                -1.0,
+                2.6,
+                -1.0
+              ],
+              "size": [
+                2.0,
+                1.0,
+                2.0
+              ],
+              "uv": [
+                50,
+                0
+              ],
+              "inflate": -0.22
+            }
+          ]
+        },
+        {
+          "name": "energy_core",
+          "pivot": [
+            0.0,
+            0.0,
+            -0.15
+          ],
+          "parent": "tank_frame",
+          "cubes": [
+            {
+              "origin": [
+                -1.0,
+                -1.4,
+                -1.2
+              ],
+              "size": [
+                2.0,
+                3.0,
+                2.0
+              ],
+              "uv": [
+                0,
+                4
+              ],
+              "inflate": 0.14
+            }
+          ]
+        },
+        {
+          "name": "gear_main",
+          "pivot": [
+            1.6,
+            0.0,
+            -0.2
+          ],
+          "parent": "root",
+          "cubes": [
+            {
+              "origin": [
+                1.1,
+                -1.0,
+                -1.2
+              ],
+              "size": [
+                1.0,
+                2.0,
+                2.0
+              ],
+              "uv": [
+                8,
+                4
+              ],
+              "inflate": -0.18
+            }
+          ]
+        },
+        {
+          "name": "piston_rod",
+          "pivot": [
+            0.0,
+            -2.4,
+            -0.2
+          ],
+          "parent": "root",
+          "cubes": [
+            {
+              "origin": [
+                -0.5,
+                -3.0,
+                -0.7
+              ],
+              "size": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "uv": [
+                14,
+                4
+              ],
+              "inflate": -0.12
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,279 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.geometry.forearm_tesla_coil",
+        "texture_width": 64,
+        "texture_height": 64,
+        "visible_bounds_width": 3,
+        "visible_bounds_height": 3,
+        "visible_bounds_offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bones": [
+        {
+          "name": "root",
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "root",
+          "pivot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "name": "bracer_base",
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "parent": "root",
+          "cubes": [
+            {
+              "origin": [
+                -2.3,
+                -3.4,
+                -2.3
+              ],
+              "size": [
+                4.6,
+                6.4,
+                3.6
+              ],
+              "uv": [
+                0,
+                0
+              ]
+            },
+            {
+              "origin": [
+                -2.5,
+                1.8,
+                -2.5
+              ],
+              "size": [
+                5.0,
+                1.1,
+                4.0
+              ],
+              "uv": [
+                14,
+                0
+              ]
+            },
+            {
+              "origin": [
+                -2.5,
+                -3.2,
+                -2.5
+              ],
+              "size": [
+                5.0,
+                1.1,
+                4.0
+              ],
+              "uv": [
+                32,
+                0
+              ]
+            },
+            {
+              "origin": [
+                -1.7,
+                -1.9,
+                -3.2
+              ],
+              "size": [
+                3.4,
+                3.4,
+                1.2
+              ],
+              "uv": [
+                50,
+                0
+              ]
+            },
+            {
+              "origin": [
+                -1.3,
+                -1.5,
+                -4.6
+              ],
+              "size": [
+                2.6,
+                2.6,
+                1.8
+              ],
+              "uv": [
+                58,
+                0
+              ]
+            },
+            {
+              "origin": [
+                -1.0,
+                -3.6,
+                -3.5
+              ],
+              "size": [
+                2.0,
+                1.2,
+                1.5
+              ],
+              "uv": [
+                0,
+                9
+              ],
+              "inflate": -0.1
+            },
+            {
+              "origin": [
+                -1.0,
+                2.2,
+                -3.5
+              ],
+              "size": [
+                2.0,
+                1.2,
+                1.5
+              ],
+              "uv": [
+                6,
+                9
+              ],
+              "inflate": -0.1
+            }
+          ]
+        },
+        {
+          "name": "discharge_ring",
+          "pivot": [
+            0,
+            -0.2,
+            -4.6
+          ],
+          "parent": "bracer_base",
+          "cubes": [
+            {
+              "origin": [
+                -1.9,
+                1.1,
+                -5.2
+              ],
+              "size": [
+                3.8,
+                1.0,
+                1.1
+              ],
+              "uv": [
+                12,
+                9
+              ],
+              "inflate": -0.12
+            },
+            {
+              "origin": [
+                -1.9,
+                -2.5,
+                -5.2
+              ],
+              "size": [
+                3.8,
+                1.0,
+                1.1
+              ],
+              "uv": [
+                20,
+                9
+              ],
+              "inflate": -0.12
+            },
+            {
+              "origin": [
+                -2.3,
+                -1.9,
+                -5.2
+              ],
+              "size": [
+                1.0,
+                3.4,
+                1.1
+              ],
+              "uv": [
+                28,
+                9
+              ],
+              "inflate": -0.12
+            },
+            {
+              "origin": [
+                1.3,
+                -1.9,
+                -5.2
+              ],
+              "size": [
+                1.0,
+                3.4,
+                1.1
+              ],
+              "uv": [
+                32,
+                9
+              ],
+              "inflate": -0.12
+            }
+          ]
+        },
+        {
+          "name": "arc_crown",
+          "pivot": [
+            0,
+            -0.2,
+            -5.2
+          ],
+          "parent": "bracer_base",
+          "cubes": [
+            {
+              "origin": [
+                -0.8,
+                -1.0,
+                -5.7
+              ],
+              "size": [
+                1.6,
+                1.6,
+                1.2
+              ],
+              "uv": [
+                36,
+                9
+              ],
+              "inflate": -0.1,
+              "rotation": [
+                0,
+                0,
+                45
+              ],
+              "pivot": [
+                0,
+                -0.2,
+                -5.1
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,255 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.geometry.tactical_scanner_visor",
+        "texture_width": 64,
+        "texture_height": 64,
+        "visible_bounds_width": 3,
+        "visible_bounds_height": 3,
+        "visible_bounds_offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bones": [
+        {
+          "name": "root",
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "root",
+          "pivot": [
+            0,
+            4.0,
+            -4.0
+          ]
+        },
+        {
+          "name": "visor_frame",
+          "pivot": [
+            0,
+            4.0,
+            -4.0
+          ],
+          "parent": "root",
+          "cubes": [
+            {
+              "origin": [
+                -4.4,
+                4.4,
+                -5.1
+              ],
+              "size": [
+                8.8,
+                1.0,
+                1.4
+              ],
+              "uv": [
+                0,
+                0
+              ]
+            },
+            {
+              "origin": [
+                -4.4,
+                2.7,
+                -5.1
+              ],
+              "size": [
+                8.8,
+                1.0,
+                1.4
+              ],
+              "uv": [
+                18,
+                0
+              ],
+              "inflate": -0.12
+            },
+            {
+              "origin": [
+                -0.6,
+                2.8,
+                -5.3
+              ],
+              "size": [
+                1.2,
+                2.4,
+                1.0
+              ],
+              "uv": [
+                36,
+                0
+              ],
+              "inflate": -0.14
+            },
+            {
+              "origin": [
+                -4.6,
+                3.4,
+                -4.8
+              ],
+              "size": [
+                1.0,
+                1.4,
+                5.8
+              ],
+              "uv": [
+                40,
+                0
+              ],
+              "inflate": -0.12
+            },
+            {
+              "origin": [
+                3.6,
+                3.4,
+                -4.8
+              ],
+              "size": [
+                1.0,
+                1.4,
+                5.8
+              ],
+              "uv": [
+                52,
+                0
+              ],
+              "inflate": -0.12
+            },
+            {
+              "origin": [
+                -4.9,
+                4.4,
+                -2.2
+              ],
+              "size": [
+                1.0,
+                2.6,
+                1.0
+              ],
+              "uv": [
+                0,
+                6
+              ],
+              "inflate": -0.24
+            },
+            {
+              "origin": [
+                -4.0,
+                3.3,
+                -5.2
+              ],
+              "size": [
+                8.0,
+                1.4,
+                1.0
+              ],
+              "uv": [
+                4,
+                6
+              ],
+              "inflate": -0.1
+            }
+          ]
+        },
+        {
+          "name": "scan_bar",
+          "pivot": [
+            0,
+            4.0,
+            -5.2
+          ],
+          "parent": "visor_frame",
+          "cubes": [
+            {
+              "origin": [
+                -0.6,
+                3.3,
+                -5.5
+              ],
+              "size": [
+                1.2,
+                1.4,
+                1.0
+              ],
+              "uv": [
+                22,
+                6
+              ],
+              "inflate": -0.26
+            }
+          ]
+        },
+        {
+          "name": "rangefinder_pod",
+          "pivot": [
+            4.4,
+            4.2,
+            -4.2
+          ],
+          "parent": "visor_frame",
+          "cubes": [
+            {
+              "origin": [
+                3.9,
+                3.1,
+                -5.4
+              ],
+              "size": [
+                1.5,
+                2.2,
+                2.8
+              ],
+              "uv": [
+                26,
+                6
+              ]
+            },
+            {
+              "origin": [
+                4.1,
+                3.8,
+                -6.4
+              ],
+              "size": [
+                1.1,
+                1.1,
+                1.4
+              ],
+              "uv": [
+                32,
+                6
+              ],
+              "inflate": -0.1
+            },
+            {
+              "origin": [
+                4.1,
+                3.0,
+                -6.1
+              ],
+              "size": [
+                1.1,
+                1.0,
+                1.1
+              ],
+              "uv": [
+                36,
+                6
+              ],
+              "inflate": -0.16
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

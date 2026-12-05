@@ -1,0 +1,314 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.shoulder_exhaust_vent",
+        "texture_width": 64,
+        "texture_height": 64,
+        "visible_bounds_width": 4,
+        "visible_bounds_height": 4,
+        "visible_bounds_offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bones": [
+        {
+          "name": "root",
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "manifold",
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "parent": "root",
+          "cubes": [
+            {
+              "origin": [
+                -2.5,
+                -1.6,
+                -2.0
+              ],
+              "size": [
+                5.0,
+                2.0,
+                4.0
+              ],
+              "uv": [
+                0,
+                0
+              ],
+              "inflate": 0.1
+            },
+            {
+              "origin": [
+                -2.5,
+                -2.2,
+                -2.0
+              ],
+              "size": [
+                5.0,
+                1.0,
+                4.0
+              ],
+              "uv": [
+                18,
+                0
+              ],
+              "inflate": -0.02
+            },
+            {
+              "origin": [
+                -3.2,
+                -1.4,
+                -1.5
+              ],
+              "size": [
+                1.0,
+                2.0,
+                3.0
+              ],
+              "uv": [
+                36,
+                0
+              ],
+              "inflate": -0.1
+            },
+            {
+              "origin": [
+                2.2,
+                -1.4,
+                -1.5
+              ],
+              "size": [
+                1.0,
+                2.0,
+                3.0
+              ],
+              "uv": [
+                44,
+                0
+              ],
+              "inflate": -0.1
+            }
+          ]
+        },
+        {
+          "name": "chimneys",
+          "pivot": [
+            0.0,
+            0.4,
+            0.0
+          ],
+          "parent": "manifold",
+          "rotation": [
+            -18.0,
+            0.0,
+            0.0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -2.2,
+                0.2,
+                -1.0
+              ],
+              "size": [
+                2.0,
+                5.0,
+                2.0
+              ],
+              "uv": [
+                52,
+                0
+              ],
+              "inflate": -0.12
+            },
+            {
+              "origin": [
+                -2.2,
+                4.6,
+                -1.0
+              ],
+              "size": [
+                2.0,
+                1.0,
+                2.0
+              ],
+              "uv": [
+                0,
+                7
+              ],
+              "inflate": 0.12
+            },
+            {
+              "origin": [
+                0.2,
+                0.2,
+                -1.0
+              ],
+              "size": [
+                2.0,
+                5.0,
+                2.0
+              ],
+              "uv": [
+                8,
+                7
+              ],
+              "inflate": -0.12
+            },
+            {
+              "origin": [
+                0.2,
+                4.6,
+                -1.0
+              ],
+              "size": [
+                2.0,
+                1.0,
+                2.0
+              ],
+              "uv": [
+                16,
+                7
+              ],
+              "inflate": 0.12
+            }
+          ]
+        },
+        {
+          "name": "vent_left",
+          "pivot": [
+            -1.2,
+            5.9,
+            1.0
+          ],
+          "parent": "chimneys",
+          "rotation": [
+            24.0,
+            0.0,
+            0.0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -2.2,
+                5.5,
+                -1.0
+              ],
+              "size": [
+                2.0,
+                1.0,
+                2.0
+              ],
+              "uv": [
+                24,
+                7
+              ],
+              "inflate": -0.18
+            }
+          ]
+        },
+        {
+          "name": "vent_right",
+          "pivot": [
+            1.2,
+            5.9,
+            1.0
+          ],
+          "parent": "chimneys",
+          "rotation": [
+            16.0,
+            0.0,
+            0.0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                0.2,
+                5.5,
+                -1.0
+              ],
+              "size": [
+                2.0,
+                1.0,
+                2.0
+              ],
+              "uv": [
+                32,
+                7
+              ],
+              "inflate": -0.18
+            }
+          ]
+        },
+        {
+          "name": "gear_main",
+          "pivot": [
+            0.0,
+            -0.5,
+            -2.4
+          ],
+          "parent": "manifold",
+          "cubes": [
+            {
+              "origin": [
+                -1.5,
+                -2.0,
+                -2.9
+              ],
+              "size": [
+                3.0,
+                3.0,
+                1.0
+              ],
+              "uv": [
+                40,
+                7
+              ],
+              "inflate": -0.2
+            }
+          ]
+        },
+        {
+          "name": "piston_rod",
+          "pivot": [
+            0.0,
+            0.8,
+            0.0
+          ],
+          "parent": "chimneys",
+          "cubes": [
+            {
+              "origin": [
+                -0.5,
+                0.8,
+                -0.5
+              ],
+              "size": [
+                1.0,
+                3.0,
+                1.0
+              ],
+              "uv": [
+                48,
+                7
+              ],
+              "inflate": -0.12
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

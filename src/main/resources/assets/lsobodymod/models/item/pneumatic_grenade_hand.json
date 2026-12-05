@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "lsobodymod:item/mech_tool_hand"
+    "layer0": "lsobodymod:item/pneumatic_grenade_hand"
   }
 }

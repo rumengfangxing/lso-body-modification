@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "lsobodymod:item/mech_prosthetic_foot"
+    "layer0": "lsobodymod:item/fluid_turbine_foot"
   }
 }

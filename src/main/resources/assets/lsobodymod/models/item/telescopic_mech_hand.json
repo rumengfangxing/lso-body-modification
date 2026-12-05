@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "lsobodymod:item/mech_prosthetic_hand"
+    "layer0": "lsobodymod:item/telescopic_mech_hand"
   }
 }
