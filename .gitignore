@@ -7,4 +7,5 @@ out/
 .vscode/
 *.log
 libs/*.jar
+related_mods/
 !gradle/wrapper/gradle-wrapper.jar

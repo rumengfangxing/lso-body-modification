@@ -2,6 +2,12 @@
   "replace": false,
   "values": [
     "lsobodymod:test_alien_hand",
-    "lsobodymod:mech_tool_hand"
+    "lsobodymod:mech_tool_hand",
+    "lsobodymod:pile_bunker_fist",
+    "lsobodymod:crusher_saw_claw",
+    "lsobodymod:pneumatic_grenade_hand",
+    "lsobodymod:overclocked_tool_hand",
+    "lsobodymod:railgun_arc_claw",
+    "lsobodymod:alien_claw_hand"
   ]
 }

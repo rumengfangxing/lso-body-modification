@@ -6,10 +6,14 @@ import com.lsobodymod.capability.BodyModificationProvider;
 import com.lsobodymod.capability.CapabilityEvents;
 import com.lsobodymod.compat.create.CreateIntegrationBridge;
 import com.lsobodymod.compat.lso.LsoTemperatureBridge;
+import com.lsobodymod.item.EngineeringEyeItem;
 import com.lsobodymod.logic.PowerAndCoreLogic;
 import com.lsobodymod.menu.ModMenus;
+import com.lsobodymod.registry.ModAttributes;
 import com.lsobodymod.registry.ModCreativeTabs;
 import com.lsobodymod.registry.ModItems;
+import com.lsobodymod.registry.ModLootModifiers;
+import com.lsobodymod.registry.ModRecipes;
 import com.mojang.logging.LogUtils;
 import net.minecraft.world.item.Item;
 import net.minecraftforge.common.MinecraftForge;
@@ -34,6 +38,9 @@ public class LSOBodyMod {
 
         ModItems.init();
         ITEMS.register(modEventBus);
+        ModAttributes.register(modEventBus);
+        ModRecipes.register(modEventBus);
+        ModLootModifiers.register(modEventBus);
         ModCreativeTabs.register(modEventBus);
         ModMenus.register(modEventBus);
         LsoTemperatureBridge.register(modEventBus);
@@ -54,7 +61,7 @@ public class LSOBodyMod {
             return BodyModificationProvider.get(player).map(cap -> {
                 OrganMountState eye = cap.getOrganMount(InterfaceSlot.EYE);
                 return eye.isActive()
-                        && eye.getOrganStack().is(ModItems.MECH_EYE_VISOR.get())
+                        && eye.getOrganStack().getItem() instanceof EngineeringEyeItem
                         && PowerAndCoreLogic.isOrganPowered(cap, InterfaceSlot.EYE);
             }).orElse(false);
         }));

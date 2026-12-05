@@ -2,6 +2,11 @@
   "replace": false,
   "values": [
     "lsobodymod:test_bio_organ",
-    "lsobodymod:test_mech_organ"
+    "lsobodymod:test_mech_organ",
+    "lsobodymod:shear_buffer_pin",
+    "lsobodymod:shoulder_exhaust_vent",
+    "lsobodymod:shoulder_rivet_gun",
+    "lsobodymod:bone_claw",
+    "lsobodymod:biomass_cannon"
   ]
 }

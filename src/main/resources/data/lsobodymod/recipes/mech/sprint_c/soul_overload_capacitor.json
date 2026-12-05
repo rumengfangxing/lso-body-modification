@@ -1,0 +1,34 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CLC",
+    "ESE",
+    "CRC"
+  ],
+  "key": {
+    "C": {
+      "item": "goety:cursed_ingot"
+    },
+    "L": {
+      "item": "minecraft:lightning_rod"
+    },
+    "E": {
+      "item": "goety:ectoplasm"
+    },
+    "S": {
+      "item": "goety:soul_emerald"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    }
+  },
+  "result": {
+    "item": "lsobodymod:soul_overload_capacitor"
+  },
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "goety"
+    }
+  ]
+}

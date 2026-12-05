@@ -2,6 +2,12 @@
   "replace": false,
   "values": [
     "lsobodymod:test_bio_organ",
-    "lsobodymod:test_mech_organ"
+    "lsobodymod:test_mech_organ",
+    "lsobodymod:waterjet_nozzle",
+    "lsobodymod:forearm_tesla_coil",
+    "lsobodymod:bone_claw",
+    "lsobodymod:hook_scythe",
+    "lsobodymod:venom_gland",
+    "lsobodymod:biomass_cannon"
   ]
 }

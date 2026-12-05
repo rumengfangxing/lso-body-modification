@@ -33,7 +33,8 @@ public class GuiActionPacket {
         CARE_STABILIZE,
         CARE_WRENCH_REPAIR,
         CARE_RECHARGE,
-        TOGGLE_AMPUTATED_OVERLAY
+        TOGGLE_AMPUTATED_OVERLAY,
+        FEED_ORGAN_RESOURCE
     }
 
     private final Action action;
@@ -152,6 +153,7 @@ public class GuiActionPacket {
                         case CARE_STABILIZE -> menu.handleCareStabilize(player, prostheticSlot, interfaceSlot);
                         case CARE_WRENCH_REPAIR -> menu.handleCareWrenchRepair(player, prostheticSlot);
                         case CARE_RECHARGE -> menu.handleCareRecharge(player, prostheticSlot, interfaceSlot);
+                        case FEED_ORGAN_RESOURCE -> menu.handleFeedOrganResource(player, interfaceSlot);
                         default -> {
                         }
                     }

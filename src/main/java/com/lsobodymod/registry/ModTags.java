@@ -54,6 +54,7 @@ public final class ModTags {
         public static final TagKey<Item> ORGAN_SLOT_BACK = tag("organs/slot/back");
         public static final TagKey<Item> ORGAN_CORE_PRIMARY = tag("organs/slot/core/primary");
         public static final TagKey<Item> ORGAN_CORE_SECONDARY = tag("organs/slot/core/secondary");
+        public static final TagKey<Item> BIO_STABILIZERS = tag("bio_stabilizers");
 
         private static TagKey<Item> tag(String path) {
             return ItemTags.create(new ResourceLocation(LSOBodyMod.MODID, path));

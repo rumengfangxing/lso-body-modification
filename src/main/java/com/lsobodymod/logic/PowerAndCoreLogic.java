@@ -1,7 +1,9 @@
 package com.lsobodymod.logic;
 
 import com.lsobodymod.api.IBodyModificationCapability;
+import com.lsobodymod.api.IScaledMechProsthetic;
 import com.lsobodymod.api.InterfaceSlot;
+import com.lsobodymod.api.LimbSide;
 import com.lsobodymod.api.LimbState;
 import com.lsobodymod.api.LimbTrackType;
 import com.lsobodymod.api.OrganMountState;
@@ -9,10 +11,19 @@ import com.lsobodymod.api.ProstheticSlot;
 import com.lsobodymod.compat.biomass.BiomassBridgeRegistry;
 import com.lsobodymod.compat.biomass.IBiomassBridge;
 import com.lsobodymod.compat.create.CreateIntegrationBridge;
+import com.lsobodymod.compat.goety.GoetySoulBridge;
+import com.lsobodymod.item.CraftedProstheticItem;
+import com.lsobodymod.item.ElectricCoreItem;
+import com.lsobodymod.item.FurnaceCoreItem;
+import com.lsobodymod.item.PneumaticCoreItem;
 import com.lsobodymod.registry.ModItems;
 import com.lsobodymod.registry.ModTags;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -20,12 +31,19 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodData;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.energy.IEnergyStorage;
 import net.minecraftforge.registries.ForgeRegistries;
+
+import javax.annotation.Nullable;
 
 /**
  * Evaluates core power bus efficiency (chest primary 1.0f vs abdomen secondary 0.65f vs
  * independent energy 0.0f bus), 3-tier SU/Air/FE bus rules, interface SU ceilings,
- * and bio-core biomass/stability synergy helpers.
+ * arm SU conduction multipliers, and bio-core biomass/stability synergy helpers.
  */
 public final class PowerAndCoreLogic {
     public static final float PRIMARY_CORE_EFFICIENCY = 1.0f;
@@ -77,6 +95,84 @@ public final class PowerAndCoreLogic {
         return best;
     }
 
+    /**
+     * Returns the arm SU conduction multiplier for an arm/hand slot (or arm-mounted organ).
+     * Brass Mechanical Arm (1.30x) &gt; Andesite Mechanical Arm (1.05x) &gt; Drive-Shaft / Crafted (1.00x) &gt; Native/Bio (0.85x).
+     */
+    public static float getArmConductionMultiplier(IBodyModificationCapability cap, ProstheticSlot slot) {
+        if (cap == null || slot == null) {
+            return 1.0f;
+        }
+        ProstheticSlot armSlot;
+        if (slot.isArm()) {
+            armSlot = slot;
+        } else if (slot.isHand()) {
+            armSlot = slot.getSide() == LimbSide.LEFT ? ProstheticSlot.LEFT_ARM : ProstheticSlot.RIGHT_ARM;
+        } else {
+            return 1.0f;
+        }
+
+        LimbState armState = cap.getLimbState(armSlot);
+        if (armState.isAmputated()) {
+            return 0.0f;
+        }
+        if (armState.getTrackType() == LimbTrackType.MECH_PROSTHETIC) {
+            if (armState.getStructuralDurability() <= 0.0f) {
+                return 0.0f;
+            }
+            ItemStack armStack = armState.getProstheticStack();
+            if (armStack.getItem() instanceof IScaledMechProsthetic scaled) {
+                return Math.max(0.1f, scaled.getArmConductionEfficiency(armStack));
+            }
+            if (armStack.getItem() instanceof CraftedProstheticItem || armStack.is(ModItems.MECH_DRIVE_SHAFT_ARM.get())) {
+                return 1.0f;
+            }
+            return 1.0f;
+        }
+        return 0.85f;
+    }
+
+    public static boolean hasActivePneumaticCore(IBodyModificationCapability cap) {
+        if (cap == null) {
+            return false;
+        }
+        for (InterfaceSlot slot : CORE_SLOTS) {
+            OrganMountState mount = cap.getOrganMount(slot);
+            if (isActiveCoreMount(slot, mount) && mount.getOrganStack().getItem() instanceof PneumaticCoreItem) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean hasActiveFurnaceCore(IBodyModificationCapability cap) {
+        if (cap == null) {
+            return false;
+        }
+        for (InterfaceSlot slot : CORE_SLOTS) {
+            OrganMountState mount = cap.getOrganMount(slot);
+            if (isActiveCoreMount(slot, mount) && mount.getOrganStack().getItem() instanceof FurnaceCoreItem) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean hasActiveSideFurnaceCore(IBodyModificationCapability cap) {
+        if (cap == null) {
+            return false;
+        }
+        for (InterfaceSlot slot : new InterfaceSlot[]{InterfaceSlot.LEFT_ABDOMEN, InterfaceSlot.RIGHT_ABDOMEN}) {
+            OrganMountState mount = cap.getOrganMount(slot);
+            if (isActiveCoreMount(slot, mount)
+                    && mount.getOrganStack().is(ModItems.SIDE_FURNACE_CORE.get())
+                    && (mount.getLocalEnergy() > 0.0f || cap.getFuelBurnTicks() > 0)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static float getEffectiveAvailablePower(IBodyModificationCapability cap, ProstheticSlot targetLimb) {
         if (cap == null) {
             return 0.0f;
@@ -84,9 +180,13 @@ public final class PowerAndCoreLogic {
         float total = 0.0f;
         for (InterfaceSlot slot : CORE_SLOTS) {
             OrganMountState mount = cap.getOrganMount(slot);
-            if (isActiveMechCoreMount(slot, mount)) {
+            if (isActiveMechCoreMount(cap, slot, mount)) {
                 total += mount.getLocalEnergy() * getSlotCoreEfficiency(slot);
             }
+        }
+        // Endgame downward compatibility: convert FE buffer into universal mechanical power (10 FE = 1 power)
+        if (cap.getFeBuffer() >= 10) {
+            total += cap.getFeBuffer() / 10.0f;
         }
         if (targetLimb != null) {
             LimbState limb = cap.getLimbState(targetLimb);
@@ -112,7 +212,7 @@ public final class PowerAndCoreLogic {
                 break;
             }
             OrganMountState mount = cap.getOrganMount(slot);
-            if (!isActiveMechCoreMount(slot, mount) || mount.getLocalEnergy() <= 0.0f) {
+            if (!isActiveMechCoreMount(cap, slot, mount) || mount.getLocalEnergy() <= 0.0f) {
                 continue;
             }
             float efficiency = getSlotCoreEfficiency(slot);
@@ -121,6 +221,15 @@ public final class PowerAndCoreLogic {
             float rawDrain = takeEffective / efficiency;
             mount.setLocalEnergy(mount.getLocalEnergy() - rawDrain);
             remaining -= takeEffective;
+        }
+
+        if (remaining > 0.0f && cap.getFeBuffer() >= 10) {
+            int maxFePower = cap.getFeBuffer() / 10;
+            int needFe = Math.min(cap.getFeBuffer(), (int) Math.ceil(remaining * 10.0f));
+            if (maxFePower > 0 && needFe > 0) {
+                cap.setFeBuffer(cap.getFeBuffer() - needFe);
+                remaining = Math.max(0.0f, remaining - (needFe / 10.0f));
+            }
         }
 
         if (remaining > 0.0f && targetLimb != null) {
@@ -141,7 +250,7 @@ public final class PowerAndCoreLogic {
         float best = INDEPENDENT_BUS_EFFICIENCY;
         for (InterfaceSlot slot : CORE_SLOTS) {
             OrganMountState mount = cap.getOrganMount(slot);
-            if (isActiveMechCoreMount(slot, mount)) {
+            if (isActiveMechCoreMount(cap, slot, mount)) {
                 best = Math.max(best, getSlotCoreEfficiency(slot));
             }
         }
@@ -202,7 +311,7 @@ public final class PowerAndCoreLogic {
      * Computes total available Stress Units (SU) from valid mechanical cores (clamped by
      * interface SU ceilings) and active Air/FE buffers.
      */
-    public static float getAvailableSU(Player player, IBodyModificationCapability cap) {
+    public static float getAvailableSU(@Nullable Player player, IBodyModificationCapability cap) {
         if (cap == null) {
             return 0.0f;
         }
@@ -227,7 +336,7 @@ public final class PowerAndCoreLogic {
         return totalSU;
     }
 
-    private static float getRawCoreOutputSU(Player player,
+    private static float getRawCoreOutputSU(@Nullable Player player,
                                             InterfaceSlot slot,
                                             OrganMountState mount,
                                             IBodyModificationCapability cap) {
@@ -241,14 +350,23 @@ public final class PowerAndCoreLogic {
         if (eff <= 0.0f) {
             return 0.0f;
         }
-        if (mount.getOrganStack().is(ModTags.Items.MECH_CORES_ENDGAME)) {
-            return mount.getLocalEnergy() > 0.0f ? 1024.0f * eff : 0.0f;
+        ItemStack organ = mount.getOrganStack();
+        if (organ.is(ModTags.Items.MECH_CORES_ENDGAME)) {
+            return mount.getLocalEnergy() > 0.0f || (cap != null && cap.getFeBuffer() > 0) ? 1024.0f * eff : 0.0f;
         }
-        if (mount.getOrganStack().is(ModTags.Items.MECH_CORES_ADVANCED)) {
-            boolean hasEnergyOrFuel = mount.getLocalEnergy() > 0.0f || (cap != null && cap.getFuelBurnTicks() > 0);
-            return hasEnergyOrFuel ? 512.0f * eff : 0.0f;
+        if (organ.is(ModTags.Items.MECH_CORES_ADVANCED)) {
+            if (organ.getItem() instanceof FurnaceCoreItem) {
+                return mount.getLocalEnergy() > 0.0f ? 512.0f * eff : 0.0f;
+            }
+            if (organ.getItem() instanceof PneumaticCoreItem) {
+                boolean hasAirOrFood = mount.getLocalEnergy() > 0.0f
+                        || (cap != null && cap.getAirBuffer() > 0.0f)
+                        || (player != null && (player.getFoodData().getFoodLevel() > 0 || player.getFoodData().getSaturationLevel() > 0.0f));
+                return hasAirOrFood ? 512.0f * eff : 0.0f;
+            }
+            return mount.getLocalEnergy() > 0.0f ? 512.0f * eff : 0.0f;
         }
-        if (mount.getOrganStack().is(ModTags.Items.MECH_CORES_ENTRY)) {
+        if (organ.is(ModTags.Items.MECH_CORES_ENTRY)) {
             boolean hasHungerOrEnergy = (player != null
                     && (player.getFoodData().getFoodLevel() > 0 || player.getFoodData().getSaturationLevel() > 0.0f))
                     || mount.getLocalEnergy() > 0.0f;
@@ -280,7 +398,7 @@ public final class PowerAndCoreLogic {
         return upkeep;
     }
 
-    public static float getSurplusStressFactor(Player player, IBodyModificationCapability cap) {
+    public static float getSurplusStressFactor(@Nullable Player player, IBodyModificationCapability cap) {
         return GrowthFormulaHelper.getSurplusStressFactor(
                 getAvailableSU(player, cap),
                 getUpkeepSU(cap)
@@ -301,28 +419,87 @@ public final class PowerAndCoreLogic {
         return absorbed;
     }
 
-    /**
-     * Recomputes dynamic Air/FE buffer capacities from installed cores.
-     */
     public static void recomputePowerState(IBodyModificationCapability cap) {
+        recomputePowerState(null, cap);
+    }
+
+    /**
+     * Recomputes dynamic Air/FE buffer capacities and core local-energy capacities
+     * from installed cores and expansion organs using {@link GrowthFormulaHelper}.
+     * Enforces downward-only compatibility: thermal furnace cores do NOT grant Air or FE buffers.
+     */
+    public static void recomputePowerState(@Nullable Player player, IBodyModificationCapability cap) {
         if (cap == null) {
             return;
         }
+        float availSU = getAvailableSU(player, cap);
+        float upkeepSU = getUpkeepSU(cap);
+
         float targetMaxAir = 0.0f;
         int targetMaxFe = 0;
+        boolean hasPneumatic = false;
+        boolean hasAnyMechCore = false;
+
         for (InterfaceSlot slot : CORE_SLOTS) {
             OrganMountState mount = cap.getOrganMount(slot);
             if (!isActiveCoreMount(slot, mount) || !mount.getOrganStack().is(ModTags.Items.ORGANS_MECH)) {
                 continue;
             }
-            if (mount.getOrganStack().is(ModTags.Items.MECH_CORES_ADVANCED)) {
-                targetMaxAir = Math.max(targetMaxAir, 100.0f);
-            } else if (mount.getOrganStack().is(ModTags.Items.MECH_CORES_ENDGAME)) {
-                targetMaxAir = Math.max(targetMaxAir, 100.0f);
-                targetMaxFe = Math.max(targetMaxFe, 1000);
+            hasAnyMechCore = true;
+            ItemStack organ = mount.getOrganStack();
+            float eff = getSlotCoreEfficiency(slot);
+
+            if (organ.getItem() instanceof FurnaceCoreItem furnace) {
+                float scaledCap = GrowthFormulaHelper.computeScaledCapacity(
+                        furnace.getBaseMaxEnergy(), 0.50f, 0.35f, cap, availSU, upkeepSU
+                );
+                if (Math.abs(mount.getMaxLocalEnergy() - scaledCap) > 0.5f) {
+                    mount.setMaxLocalEnergy(scaledCap);
+                }
+            } else if (organ.getItem() instanceof PneumaticCoreItem pneumatic) {
+                hasPneumatic = true;
+                float scaledCap = GrowthFormulaHelper.computeScaledCapacity(
+                        pneumatic.getBaseMaxEnergy(), 0.45f, 0.35f, cap, availSU, upkeepSU
+                );
+                if (Math.abs(mount.getMaxLocalEnergy() - scaledCap) > 0.5f) {
+                    mount.setMaxLocalEnergy(scaledCap);
+                }
+                float coreAir = GrowthFormulaHelper.computeScaledCapacity(
+                        120.0f * eff, 0.45f, 0.35f, cap, availSU, upkeepSU
+                );
+                targetMaxAir = Math.max(targetMaxAir, coreAir);
+            } else if (organ.getItem() instanceof ElectricCoreItem electric) {
+                float feScaled = GrowthFormulaHelper.computeScaledCapacity(
+                        electric.getBaseMaxFe(), 0.60f, 0.50f, cap, availSU, upkeepSU
+                );
+                targetMaxFe += Math.round(feScaled);
+            } else if (organ.is(ModTags.Items.MECH_CORES_ENDGAME)) {
+                float feScaled = GrowthFormulaHelper.computeScaledCapacity(
+                        10000.0f, 0.50f, 0.50f, cap, availSU, upkeepSU
+                );
+                targetMaxFe = Math.max(targetMaxFe, Math.round(feScaled));
             }
         }
-        if (Float.compare(cap.getMaxAirBuffer(), targetMaxAir) != 0) {
+
+        // Soul Overload Capacitor in abdomen expands FE capacity when an FE core is active.
+        if (targetMaxFe > 0) {
+            for (InterfaceSlot abd : new InterfaceSlot[]{InterfaceSlot.LEFT_ABDOMEN, InterfaceSlot.RIGHT_ABDOMEN}) {
+                OrganMountState abdMount = cap.getOrganMount(abd);
+                if (abdMount.isActive() && abdMount.getOrganStack().is(ModItems.SOUL_OVERLOAD_CAPACITOR.get())) {
+                    targetMaxFe += Math.round(GrowthFormulaHelper.computeScaledCapacity(
+                            12000.0f, 0.50f, 0.50f, cap, availSU, upkeepSU));
+                }
+            }
+        }
+
+        // High-Pressure Air Tank in BACK dynamically expands compressed air & gas shield capacity.
+        OrganMountState backMount = cap.getOrganMount(InterfaceSlot.BACK);
+        if (backMount.isActive() && backMount.getOrganStack().is(ModItems.HIGH_PRESSURE_AIR_TANK.get()) && hasAnyMechCore) {
+            float tankBase = hasPneumatic ? 180.0f : 60.0f;
+            targetMaxAir += GrowthFormulaHelper.computeScaledCapacity(tankBase, 0.55f, 0.45f, cap, availSU, upkeepSU);
+        }
+
+        if (Math.abs(cap.getMaxAirBuffer() - targetMaxAir) > 0.1f) {
             cap.setMaxAirBuffer(targetMaxAir);
         }
         if (cap.getMaxFeBuffer() != targetMaxFe) {
@@ -333,14 +510,16 @@ public final class PowerAndCoreLogic {
     /**
      * Server-side 20-tick update for mechanical cores:
      * - Interface SU ceiling overload durability drain &amp; snapping
-     * - Entry-tier puppet core hunger sustain (only when charging or under load) + Backtank charging
-     * - Active skill cooldown &amp; fuel burn decay
+     * - Entry-tier puppet core hunger sustain (unchanged baseline) + Backtank charging
+     * - Advanced furnace / side furnace core fuel burn, LSO heat generation, and fluid-sac auto-fueling
+     * - Advanced pneumatic core Backtank / kinetic compression and gas shield regeneration
+     * - High-pressure air tank underwater oxygen supply
      */
     public static void tickMechCore(ServerPlayer player, IBodyModificationCapability cap) {
         if (player == null || cap == null) {
             return;
         }
-        recomputePowerState(cap);
+        recomputePowerState(player, cap);
 
         if (cap.getActiveSkillCooldownTicks() > 0) {
             cap.setActiveSkillCooldownTicks(Math.max(0, cap.getActiveSkillCooldownTicks() - 20));
@@ -356,11 +535,10 @@ public final class PowerAndCoreLogic {
 
         float upkeepSU = getUpkeepSU(cap);
         float totalSU = getAvailableSU(player, cap);
-        if (totalSU <= 0.0f) {
-            upkeepSU = getUpkeepSU(cap);
-        }
+
         boolean hasEntryCore = false;
         boolean entryNeedsExhaustion = false;
+        boolean pneumaticNeedsExhaustion = false;
 
         for (InterfaceSlot slot : CORE_SLOTS) {
             OrganMountState mount = cap.getOrganMount(slot);
@@ -372,14 +550,15 @@ public final class PowerAndCoreLogic {
             float rawSU = getRawCoreOutputSU(player, slot, mount, cap);
             float ceiling = getInterfaceSuCeiling(mount);
             if (rawSU > ceiling && Float.isFinite(ceiling)) {
-                if (drainOverloadedInterface(player, mount)) {
+                if (drainOverloadedInterface(player, cap, mount)) {
                     cap.markDirty();
                     continue;
                 }
                 cap.markDirty();
             }
 
-            if (mount.getOrganStack().is(ModTags.Items.MECH_CORES_ENTRY)) {
+            ItemStack organ = mount.getOrganStack();
+            if (organ.is(ModTags.Items.MECH_CORES_ENTRY)) {
                 hasEntryCore = true;
                 boolean needsEnergy = mount.getMaxLocalEnergy() > 0.0f
                         && mount.getLocalEnergy() < mount.getMaxLocalEnergy();
@@ -389,6 +568,75 @@ public final class PowerAndCoreLogic {
                 if (hasFoodOrNourished && needsEnergy) {
                     mount.setLocalEnergy(Math.min(mount.getMaxLocalEnergy(), mount.getLocalEnergy() + 5.0f));
                     cap.markDirty();
+                }
+            } else if (organ.getItem() instanceof FurnaceCoreItem furnace) {
+                // Path C: Auto-draw lava/fuel from implanted Copper Fluid Sac when fuel reserve < 60%.
+                if (mount.getMaxLocalEnergy() > 0.0f && mount.getLocalEnergy() < mount.getMaxLocalEnergy() * 0.60f) {
+                    FluidSacHandler.tryAutoFeedFurnaceCore(cap, mount);
+                }
+                if (mount.getLocalEnergy() > 0.0f) {
+                    boolean underLoad = upkeepSU > 0.0f || cap.getFuelBurnTicks() < 60;
+                    if (underLoad) {
+                        float burnDrain = furnace.isSecondary() ? 0.8f : 1.2f;
+                        if (upkeepSU > 128.0f) {
+                            burnDrain += 0.3f;
+                        }
+                        mount.setLocalEnergy(mount.getLocalEnergy() - burnDrain);
+                        int heatGain = furnace.isSecondary() ? 45 : 65;
+                        cap.setFuelBurnTicks(Math.min(600, cap.getFuelBurnTicks() + heatGain));
+                        cap.markDirty();
+                    }
+                }
+            } else if (organ.getItem() instanceof PneumaticCoreItem) {
+                boolean needsEnergy = mount.getMaxLocalEnergy() > 0.0f
+                        && mount.getLocalEnergy() < mount.getMaxLocalEnergy();
+                boolean needsAir = cap.getMaxAirBuffer() > 0.0f
+                        && cap.getAirBuffer() < cap.getMaxAirBuffer();
+                float airGainBase = GrowthFormulaHelper.computeScaledEffect(6.0f, 0.35f, 0.40f, cap, totalSU, upkeepSU);
+
+                // First try drawing compressed air from worn Create Backtank
+                float backtankDrained = (needsEnergy || needsAir)
+                        ? CreateIntegrationBridge.drainWornBacktank(player, 3.0f)
+                        : 0.0f;
+                if (backtankDrained > 0.0f) {
+                    mount.setLocalEnergy(mount.getLocalEnergy() + backtankDrained * 4.0f);
+                    cap.setAirBuffer(cap.getAirBuffer() + backtankDrained * 5.0f);
+                    cap.markDirty();
+                } else if (hasFoodOrNourished && (needsEnergy || needsAir || upkeepSU > 0.0f)) {
+                    pneumaticNeedsExhaustion = true;
+                    if (needsEnergy) {
+                        mount.setLocalEnergy(mount.getLocalEnergy() + 8.0f);
+                    }
+                    if (needsAir) {
+                        cap.setAirBuffer(cap.getAirBuffer() + airGainBase);
+                    }
+                    cap.markDirty();
+                }
+
+                // When air buffer is nearly full, top up worn Create Backtank as a synergy bonus
+                if (cap.getMaxAirBuffer() > 0.0f && cap.getAirBuffer() >= cap.getMaxAirBuffer() * 0.80f) {
+                    CreateIntegrationBridge.chargeWornBacktank(player, 2.0f);
+                }
+            } else if (organ.is(ModItems.ELECTRIC_DRIVE_CORE.get())) {
+                // Wireless FE charging from nearby base accumulators / Tesla coils within 6 blocks
+                if (cap.getMaxFeBuffer() > 0 && cap.getFeBuffer() < cap.getMaxFeBuffer()) {
+                    int gained = tryWirelessChargeFromNearbyBlocks(player, cap.getMaxFeBuffer() - cap.getFeBuffer());
+                    if (gained > 0) {
+                        cap.setFeBuffer(cap.getFeBuffer() + gained);
+                        cap.markDirty();
+                    }
+                }
+            } else if (organ.is(ModItems.SOUL_ELECTRIC_SUB_CORE.get())) {
+                // Convert Goety Soul Energy -> FE via SEHelper.decreaseSoulsNoDiscount (anti-exploit)
+                if (cap.getMaxFeBuffer() > 0 && cap.getFeBuffer() < cap.getMaxFeBuffer() && GoetySoulBridge.isGoetyLoaded()) {
+                    float fePerSoul = GrowthFormulaHelper.computeScaledEffect(45.0f, 0.40f, 0.35f, cap, totalSU, upkeepSU);
+                    int missingFe = cap.getMaxFeBuffer() - cap.getFeBuffer();
+                    int wantSouls = Math.min(12, Math.max(1, (int) Math.ceil(missingFe / Math.max(1.0f, fePerSoul))));
+                    int spent = GoetySoulBridge.consumeSoulsNoDiscount(player, wantSouls);
+                    if (spent > 0) {
+                        cap.setFeBuffer(cap.getFeBuffer() + Math.round(spent * fePerSoul));
+                        cap.markDirty();
+                    }
                 }
             }
         }
@@ -402,9 +650,20 @@ public final class PowerAndCoreLogic {
             }
         }
 
-        // P1-7: Write positive fuelBurnTicks when mechanical cores are actively running under load.
-        if (hasActiveMechCore(cap) && (upkeepSU > 0.0f || entryNeedsExhaustion)) {
-            cap.setFuelBurnTicks(Math.min(400, cap.getFuelBurnTicks() + 40));
+        if (pneumaticNeedsExhaustion && !nourished && (food.getFoodLevel() > 0 || food.getSaturationLevel() > 0.0f)) {
+            player.causeFoodExhaustion(0.4f);
+        }
+
+        // High-Pressure Air Tank in BACK: underwater oxygen supply
+        OrganMountState backMount = cap.getOrganMount(InterfaceSlot.BACK);
+        if (backMount.isActive()
+                && backMount.getOrganStack().is(ModItems.HIGH_PRESSURE_AIR_TANK.get())
+                && player.getAirSupply() < player.getMaxAirSupply() - 30
+                && cap.getAirBuffer() >= 2.0f) {
+            cap.setAirBuffer(cap.getAirBuffer() - 2.0f);
+            int oxygenRestore = Math.round(GrowthFormulaHelper.computeScaledEffect(60.0f, 0.40f, 0.30f, cap, totalSU, upkeepSU));
+            player.setAirSupply(Math.min(player.getMaxAirSupply(), player.getAirSupply() + Math.max(20, oxygenRestore)));
+            cap.markDirty();
         }
 
         if (upkeepSU > 0.0f) {
@@ -420,7 +679,9 @@ public final class PowerAndCoreLogic {
         }
     }
 
-    private static boolean drainOverloadedInterface(ServerPlayer player, OrganMountState mount) {
+    private static boolean drainOverloadedInterface(ServerPlayer player,
+                                                    IBodyModificationCapability cap,
+                                                    OrganMountState mount) {
         ItemStack ifaceStack = mount.getInterfaceStack();
         if (ifaceStack.isEmpty()) {
             return false;
@@ -436,7 +697,11 @@ public final class PowerAndCoreLogic {
         }
         // Interface snapped under overload: pop organ to player and destroy interface.
         if (mount.hasOrgan()) {
-            player.getInventory().placeItemBackInInventory(mount.getOrganStack().copy());
+            ItemStack popped = mount.getOrganStack().copy();
+            if (popped.is(ModItems.COPPER_FLUID_SAC.get())) {
+                FluidSacHandler.onRemoveFluidSac(cap, popped);
+            }
+            player.getInventory().placeItemBackInInventory(popped);
         }
         mount.clear();
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -463,10 +728,10 @@ public final class PowerAndCoreLogic {
     }
 
     public static boolean trySynergizeBioStability(Player player,
-                                                  IBodyModificationCapability cap,
-                                                  ProstheticSlot slot,
-                                                  float baseStabilityGain,
-                                                  int biomassCost) {
+                                                   IBodyModificationCapability cap,
+                                                   ProstheticSlot slot,
+                                                   float baseStabilityGain,
+                                                   int biomassCost) {
         if (player == null || cap == null || slot == null || baseStabilityGain <= 0.0f || biomassCost <= 0) {
             return false;
         }
@@ -501,7 +766,54 @@ public final class PowerAndCoreLogic {
         return false;
     }
 
-    private static boolean isActiveMechCoreMount(InterfaceSlot slot, OrganMountState mount) {
+    private static int tryWirelessChargeFromNearbyBlocks(ServerPlayer player, int maxNeeded) {
+        if (player == null || maxNeeded <= 0) {
+            return 0;
+        }
+        ServerLevel level = player.serverLevel();
+        BlockPos playerPos = player.blockPosition();
+        ChunkPos centerChunk = new ChunkPos(playerPos);
+        int remaining = Math.min(1200, maxNeeded);
+        int totalGained = 0;
+
+        for (int cx = centerChunk.x - 1; cx <= centerChunk.x + 1 && remaining > 0; cx++) {
+            for (int cz = centerChunk.z - 1; cz <= centerChunk.z + 1 && remaining > 0; cz++) {
+                if (!level.hasChunk(cx, cz)) {
+                    continue;
+                }
+                LevelChunk chunk = level.getChunk(cx, cz);
+                for (BlockEntity be : chunk.getBlockEntities().values()) {
+                    if (remaining <= 0) {
+                        break;
+                    }
+                    if (be.getBlockPos().distSqr(playerPos) > 36.0) {
+                        continue;
+                    }
+                    IEnergyStorage storage = be.getCapability(ForgeCapabilities.ENERGY, null).resolve().orElse(null);
+                    if (storage == null) {
+                        storage = be.getCapability(ForgeCapabilities.ENERGY, Direction.UP).resolve().orElse(null);
+                    }
+                    if (storage == null) {
+                        storage = be.getCapability(ForgeCapabilities.ENERGY, Direction.DOWN).resolve().orElse(null);
+                    }
+                    if (storage != null && storage.canExtract()) {
+                        int extracted = storage.extractEnergy(remaining, false);
+                        if (extracted > 0) {
+                            totalGained += extracted;
+                            remaining -= extracted;
+                            be.setChanged();
+                            level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                                    player.getX(), player.getY() + 1.1, player.getZ(),
+                                    3, 0.25, 0.25, 0.25, 0.04);
+                        }
+                    }
+                }
+            }
+        }
+        return totalGained;
+    }
+
+    private static boolean isActiveMechCoreMount(IBodyModificationCapability cap, InterfaceSlot slot, OrganMountState mount) {
         if (!isActiveCoreMount(slot, mount)) {
             return false;
         }
@@ -512,8 +824,12 @@ public final class PowerAndCoreLogic {
         if (slot.isPrimaryCoreSlot() && !mount.getInterfaceStack().is(ModTags.Items.INTERFACES_MECHANICAL)) {
             return false;
         }
-        if (mount.getOrganStack().is(ModTags.Items.MECH_CORES_ENTRY)) {
+        if (mount.getOrganStack().is(ModTags.Items.MECH_CORES_ENTRY)
+                || mount.getOrganStack().getItem() instanceof PneumaticCoreItem) {
             return mount.getLocalEnergy() > 0.0f || mount.isActive();
+        }
+        if (mount.getOrganStack().getItem() instanceof ElectricCoreItem) {
+            return (cap != null && cap.getFeBuffer() > 0) || mount.getLocalEnergy() > 0.0f;
         }
         return mount.getLocalEnergy() > 0.0f;
     }

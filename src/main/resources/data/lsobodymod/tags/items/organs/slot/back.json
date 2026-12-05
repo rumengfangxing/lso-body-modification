@@ -2,6 +2,11 @@
   "replace": false,
   "values": [
     "lsobodymod:test_bio_organ",
-    "lsobodymod:test_mech_organ"
+    "lsobodymod:test_mech_organ",
+    "lsobodymod:high_pressure_air_tank",
+    "lsobodymod:flywheel_accumulator",
+    "lsobodymod:hook_scythe",
+    "lsobodymod:brood_pouch",
+    "lsobodymod:fungal_sac"
   ]
 }

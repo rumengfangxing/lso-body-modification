@@ -1,0 +1,32 @@
+{
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "create"
+    }
+  ],
+  "type": "create:mechanical_crafting",
+  "acceptMirrored": true,
+  "pattern": [
+    " BMB ",
+    " P P ",
+    " S S "
+  ],
+  "key": {
+    "B": {
+      "item": "create:brass_sheet"
+    },
+    "M": {
+      "item": "create:precision_mechanism"
+    },
+    "P": {
+      "item": "create:mechanical_piston"
+    },
+    "S": {
+      "item": "create:piston_extension_pole"
+    }
+  },
+  "result": {
+    "item": "lsobodymod:pneumatic_leap_leg"
+  }
+}

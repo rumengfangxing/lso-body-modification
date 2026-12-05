@@ -1,6 +1,17 @@
 {
   "replace": false,
   "values": [
-    "lsobodymod:test_bio_organ"
+    "lsobodymod:test_bio_organ",
+    "lsobodymod:infection_core",
+    "lsobodymod:calcified_core",
+    "lsobodymod:flesh_core",
+    "lsobodymod:bone_claw",
+    "lsobodymod:hook_scythe",
+    "lsobodymod:venom_gland",
+    "lsobodymod:biomass_cannon",
+    "lsobodymod:abyssal_maw",
+    "lsobodymod:brood_pouch",
+    "lsobodymod:fungal_sac",
+    "lsobodymod:martyrs_proof"
   ]
 }

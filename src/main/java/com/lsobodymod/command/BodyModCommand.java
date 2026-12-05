@@ -6,7 +6,16 @@ import com.lsobodymod.api.LimbState;
 import com.lsobodymod.api.LimbTrackType;
 import com.lsobodymod.api.ProstheticSlot;
 import com.lsobodymod.capability.BodyModificationProvider;
+import com.lsobodymod.compat.biomass.BiomassBridgeRegistry;
+import com.lsobodymod.compat.biomass.IBiomassBridge;
+import com.lsobodymod.item.BioOrganItem;
+import com.lsobodymod.logic.FluidSacHandler;
+import com.lsobodymod.logic.PowerAndCoreLogic;
+import com.lsobodymod.registry.ModAttributes;
+import com.lsobodymod.registry.ModTags;
 import com.mojang.brigadier.CommandDispatcher;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.fluids.FluidStack;
 import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
@@ -77,6 +86,9 @@ public final class BodyModCommand {
                 .then(registerFloatSetter("stability", 0.0f, 100.0f, (state, val) -> state.setStability(val)))
                 .then(registerFloatSetter("durability", 0.0f, Float.MAX_VALUE, (state, val) -> state.setStructuralDurability(val)))
                 .then(registerFloatSetter("energy", 0.0f, Float.MAX_VALUE, (state, val) -> state.setEnergy(val)))
+                .then(Commands.literal("purify")
+                        .requires(source -> source.hasPermission(2))
+                        .executes(ctx -> executePurify(ctx.getSource())))
         );
     }
 
@@ -113,6 +125,34 @@ public final class BodyModCommand {
                     cap.getStarMarkedParts().size(),
                     cap.getMaxStarMarks(),
                     inCombat ? String.format("ACTIVE (%d ticks)", remainingTicks) : "OFF"
+            )), false);
+
+            float availSU = PowerAndCoreLogic.getAvailableSU(player, cap);
+            float upkeepSU = PowerAndCoreLogic.getUpkeepSU(cap);
+            FluidStack sacFluid = FluidSacHandler.getImplantedFluid(cap);
+            String fluidText = sacFluid.isEmpty()
+                    ? "empty"
+                    : sacFluid.getDisplayName().getString() + " " + sacFluid.getAmount() + "/" + FluidSacHandler.getDynamicMaxMb(player, cap) + "mB";
+            source.sendSuccess(() -> Component.literal(String.format(
+                    "  Bus: SU=%.1f (upkeep %.1f) | Air=%.1f/%.1f | FE=%d/%d | FuelTicks=%d | Fluid=%s",
+                    availSU, upkeepSU,
+                    cap.getAirBuffer(), cap.getMaxAirBuffer(),
+                    cap.getFeBuffer(), cap.getMaxFeBuffer(),
+                    cap.getFuelBurnTicks(),
+                    fluidText
+            )), false);
+
+            IBiomassBridge bridge = BiomassBridgeRegistry.get();
+            double lac = player.getAttributeValue(ModAttributes.LACERATION.get());
+            double proj = player.getAttributeValue(ModAttributes.PROJECTION.get());
+            double tox = player.getAttributeValue(ModAttributes.TOXICITY.get());
+            source.sendSuccess(() -> Component.literal(String.format(
+                    "  Bio: Fungified=%s Stage=%d Biomass=%d/%d | Lac=%.1f Proj=%.1f Tox=%.1f",
+                    bridge.isFungified(player) ? "YES" : "NO",
+                    bridge.getEvolutionStage(player),
+                    bridge.getBiomass(player),
+                    bridge.getMaxBiomass(player),
+                    lac, proj, tox
             )), false);
 
             for (BodyPartEnum part : BodyPartEnum.values()) {
@@ -246,6 +286,21 @@ public final class BodyModCommand {
                     slot.name(), fieldName, value
             )), true);
         });
+        return 1;
+    }
+
+    private static int executePurify(CommandSourceStack source) {
+        if (!(source.getEntity() instanceof ServerPlayer player)) {
+            source.sendFailure(Component.literal("This command must be run by a player."));
+            return 0;
+        }
+        ItemStack held = player.getMainHandItem();
+        if (held.isEmpty() || !held.is(ModTags.Items.ORGANS_BIO)) {
+            source.sendFailure(Component.literal("Hold a biological organ item in your main hand to purify it."));
+            return 0;
+        }
+        BioOrganItem.setPurified(held, true);
+        source.sendSuccess(() -> Component.literal("Purified bio organ: " + held.getHoverName().getString()), true);
         return 1;
     }
 

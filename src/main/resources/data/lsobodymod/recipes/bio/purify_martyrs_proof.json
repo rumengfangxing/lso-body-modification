@@ -1,0 +1,26 @@
+{
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "biomancy"
+    }
+  ],
+  "type": "biomancy:bio_brewing",
+  "ingredients": [
+    {
+      "item": "lsobodymod:martyrs_proof"
+    },
+    {
+      "item": "biomancy:organic_compound"
+    }
+  ],
+  "reactant": {
+    "item": "biomancy:cleansing_serum"
+  },
+  "nutrientsCost": 2,
+  "processingTime": 140,
+  "result": {
+    "item": "lsobodymod:martyrs_proof",
+    "nbt": "{lsobodymod_purified:1b}"
+  }
+}

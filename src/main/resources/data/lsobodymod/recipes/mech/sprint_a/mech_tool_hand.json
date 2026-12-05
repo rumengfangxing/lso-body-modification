@@ -1,0 +1,35 @@
+{
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "create"
+    }
+  ],
+  "type": "create:mechanical_crafting",
+  "acceptMirrored": true,
+  "pattern": [
+    " D S ",
+    " BMB ",
+    "  H  "
+  ],
+  "key": {
+    "D": {
+      "item": "create:mechanical_drill"
+    },
+    "S": {
+      "item": "create:mechanical_saw"
+    },
+    "B": {
+      "item": "create:brass_sheet"
+    },
+    "M": {
+      "item": "create:precision_mechanism"
+    },
+    "H": {
+      "item": "create:brass_hand"
+    }
+  },
+  "result": {
+    "item": "lsobodymod:mech_tool_hand"
+  }
+}

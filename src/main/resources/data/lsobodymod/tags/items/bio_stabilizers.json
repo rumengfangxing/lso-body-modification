@@ -1,0 +1,22 @@
+{
+  "replace": false,
+  "values": [
+    "lsobodymod:bio_stabilizer_serum",
+    {
+      "id": "biomancy:cleansing_serum",
+      "required": false
+    },
+    {
+      "id": "biomancy:rejuvenation_serum",
+      "required": false
+    },
+    {
+      "id": "biomancy:regenerative_fluid",
+      "required": false
+    },
+    {
+      "id": "biomancy:healing_additive",
+      "required": false
+    }
+  ]
+}

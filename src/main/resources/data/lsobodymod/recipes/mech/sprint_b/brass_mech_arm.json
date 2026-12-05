@@ -1,0 +1,29 @@
+{
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "create"
+    }
+  ],
+  "type": "create:mechanical_crafting",
+  "acceptMirrored": true,
+  "pattern": [
+    " BBB ",
+    " BMB ",
+    "  A  "
+  ],
+  "key": {
+    "B": {
+      "item": "create:brass_sheet"
+    },
+    "M": {
+      "item": "create:precision_mechanism"
+    },
+    "A": {
+      "item": "lsobodymod:andesite_mech_arm"
+    }
+  },
+  "result": {
+    "item": "lsobodymod:brass_mech_arm"
+  }
+}

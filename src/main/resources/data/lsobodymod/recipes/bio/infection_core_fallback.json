@@ -1,0 +1,34 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SFS",
+    "FNF",
+    "SMS"
+  ],
+  "key": {
+    "S": {
+      "item": "minecraft:slime_ball"
+    },
+    "F": {
+      "item": "minecraft:fermented_spider_eye"
+    },
+    "N": {
+      "item": "minecraft:nether_wart"
+    },
+    "M": {
+      "item": "minecraft:crimson_fungus"
+    }
+  },
+  "result": {
+    "item": "lsobodymod:infection_core"
+  },
+  "conditions": [
+    {
+      "type": "forge:not",
+      "value": {
+        "type": "forge:mod_loaded",
+        "modid": "biomancy"
+      }
+    }
+  ]
+}

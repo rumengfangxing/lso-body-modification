@@ -25,6 +25,7 @@ import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.living.LivingSwapItemsEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -108,7 +109,9 @@ public final class HandLockHandler {
     public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
         if (shouldCancelEntityInteract(event.getEntity(), event.getHand())) {
             event.setCanceled(true);
-            event.setCancellationResult(InteractionResult.FAIL);
+            boolean weaponOffhand = event.getHand() == InteractionHand.OFF_HAND
+                    && BoundAlienHandItem.hasAlienWeapon(event.getEntity().getOffhandItem());
+            event.setCancellationResult(weaponOffhand ? InteractionResult.PASS : InteractionResult.FAIL);
         }
     }
 
@@ -116,15 +119,24 @@ public final class HandLockHandler {
     public static void onEntityInteractSpecific(PlayerInteractEvent.EntityInteractSpecific event) {
         if (shouldCancelEntityInteract(event.getEntity(), event.getHand())) {
             event.setCanceled(true);
-            event.setCancellationResult(InteractionResult.FAIL);
+            boolean weaponOffhand = event.getHand() == InteractionHand.OFF_HAND
+                    && BoundAlienHandItem.hasAlienWeapon(event.getEntity().getOffhandItem());
+            event.setCancellationResult(weaponOffhand ? InteractionResult.PASS : InteractionResult.FAIL);
         }
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
         if (shouldCancelEntityInteract(event.getEntity(), event.getHand())) {
-            event.setCanceled(true);
-            event.setCancellationResult(InteractionResult.FAIL);
+            boolean weaponOffhand = event.getHand() == InteractionHand.OFF_HAND
+                    && BoundAlienHandItem.hasAlienWeapon(event.getEntity().getOffhandItem());
+            if (weaponOffhand) {
+                event.setUseBlock(Event.Result.DENY);
+                event.setUseItem(Event.Result.ALLOW);
+            } else {
+                event.setCanceled(true);
+                event.setCancellationResult(InteractionResult.FAIL);
+            }
         }
     }
 

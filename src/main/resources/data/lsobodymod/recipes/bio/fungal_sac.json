@@ -1,0 +1,28 @@
+{
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "biomancy"
+    }
+  ],
+  "type": "biomancy:bio_forging",
+  "bio_forge_tab": "biomancy:misc",
+  "ingredients": [
+    {
+      "item": "biomancy:toxin_gland",
+      "count": 2
+    },
+    {
+      "item": "biomancy:storage_sac",
+      "count": 1
+    },
+    {
+      "item": "biomancy:living_flesh",
+      "count": 4
+    }
+  ],
+  "nutrientsCost": 4,
+  "result": {
+    "item": "lsobodymod:fungal_sac"
+  }
+}

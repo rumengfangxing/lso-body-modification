@@ -5,6 +5,9 @@
     "lsobodymod:test_bio_prosthetic",
     "lsobodymod:test_mech_prosthetic",
     "lsobodymod:crafted_prosthetic_arm",
-    "lsobodymod:mech_drive_shaft_arm"
+    "lsobodymod:mech_drive_shaft_arm",
+    "lsobodymod:andesite_mech_arm",
+    "lsobodymod:brass_mech_arm",
+    "lsobodymod:bio_prosthetic_arm"
   ]
 }

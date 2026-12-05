@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " M ",
+    "MSM",
+    "MM "
+  ],
+  "key": {
+    "M": {
+      "item": "create:brass_ingot"
+    },
+    "S": {
+      "item": "create:cogwheel"
+    }
+  },
+  "result": {
+    "item": "lsobodymod:crafted_prosthetic_leg",
+    "nbt": "{lsobodymod_material:\"create:brass\"}"
+  },
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "create"
+    }
+  ]
+}

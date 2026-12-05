@@ -1,0 +1,35 @@
+{
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "create"
+    }
+  ],
+  "type": "create:mechanical_crafting",
+  "acceptMirrored": true,
+  "pattern": [
+    " CTC ",
+    " PMP ",
+    " CKC "
+  ],
+  "key": {
+    "C": {
+      "item": "create:copper_sheet"
+    },
+    "T": {
+      "item": "create:copper_backtank"
+    },
+    "P": {
+      "item": "create:fluid_pipe"
+    },
+    "M": {
+      "item": "create:precision_mechanism"
+    },
+    "K": {
+      "item": "create:steam_engine"
+    }
+  },
+  "result": {
+    "item": "lsobodymod:pneumatic_core"
+  }
+}

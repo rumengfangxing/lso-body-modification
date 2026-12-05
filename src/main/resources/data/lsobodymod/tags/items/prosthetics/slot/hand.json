@@ -6,6 +6,14 @@
     "lsobodymod:test_mech_prosthetic",
     "lsobodymod:test_alien_hand",
     "lsobodymod:crafted_prosthetic_hand",
-    "lsobodymod:mech_tool_hand"
+    "lsobodymod:mech_tool_hand",
+    "lsobodymod:telescopic_mech_hand",
+    "lsobodymod:pile_bunker_fist",
+    "lsobodymod:crusher_saw_claw",
+    "lsobodymod:pneumatic_grenade_hand",
+    "lsobodymod:overclocked_tool_hand",
+    "lsobodymod:railgun_arc_claw",
+    "lsobodymod:bio_prosthetic_hand",
+    "lsobodymod:alien_claw_hand"
   ]
 }

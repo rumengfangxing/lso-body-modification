@@ -110,6 +110,41 @@ public final class GrowthFormulaHelper {
         return Float.isFinite(result) ? Math.max(0.0f, result) : safeBase;
     }
 
+    /**
+     * Computes dynamically scaled buffer/tank/energy capacity using {@code G_mod} and {@code R_stress}.
+     */
+    public static float computeScaledCapacity(float baseCap,
+                                              float kMod,
+                                              float kStress,
+                                              IBodyModificationCapability cap,
+                                              float availableSU,
+                                              float upkeepSU) {
+        float safeBase = sanitizeNonNegative(baseCap);
+        if (safeBase <= 0.0f) {
+            return 0.0f;
+        }
+        float safeKMod = clampFinite(kMod, -0.8f, 10.0f);
+        float safeKStress = clampFinite(kStress, -0.8f, 10.0f);
+        float gMod = getModDepthFactor(cap);
+        float rStress = getSurplusStressFactor(availableSU, upkeepSU);
+        float multiplier = Math.max(0.2f, 1.0f + safeKMod * gMod + safeKStress * rStress);
+        float result = safeBase * multiplier;
+        return Float.isFinite(result) ? Math.max(0.0f, result) : safeBase;
+    }
+
+    /**
+     * Computes dynamically scaled auxiliary effect magnitude (thermal delta, shield ratio, oxygen restore, thrust, etc.)
+     * using {@code G_mod} and {@code R_stress}.
+     */
+    public static float computeScaledEffect(float baseVal,
+                                            float kMod,
+                                            float kStress,
+                                            IBodyModificationCapability cap,
+                                            float availableSU,
+                                            float upkeepSU) {
+        return computeScaledCapacity(baseVal, kMod, kStress, cap, availableSU, upkeepSU);
+    }
+
     private static float clamp01(float value) {
         if (!Float.isFinite(value) || value <= 0.0f) {
             return 0.0f;

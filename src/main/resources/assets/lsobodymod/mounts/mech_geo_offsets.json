@@ -83,6 +83,202 @@
         -0.375,
         -0.18
       ]
+    },
+    "lsobodymod:furnace_core": {
+      "offset": [
+        0.0,
+        -0.25,
+        0.15
+      ]
+    },
+    "lsobodymod:pneumatic_core": {
+      "offset": [
+        0.0,
+        -0.25,
+        0.15
+      ]
+    },
+    "lsobodymod:side_furnace_core": {
+      "offset": [
+        0.0,
+        -0.25,
+        0.15
+      ]
+    },
+    "lsobodymod:copper_fluid_sac": {
+      "offset": [
+        0.0,
+        -0.25,
+        0.15
+      ]
+    },
+    "lsobodymod:high_pressure_air_tank": {
+      "offset": [
+        0.0,
+        -0.375,
+        -0.18
+      ]
+    },
+    "lsobodymod:andesite_mech_arm": {
+      "offset": [
+        0.0,
+        -0.125,
+        0.0
+      ]
+    },
+    "lsobodymod:brass_mech_arm": {
+      "offset": [
+        0.0,
+        -0.125,
+        0.0
+      ]
+    },
+    "lsobodymod:pneumatic_leap_leg": {
+      "offset": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "lsobodymod:anchored_heavy_foot": {
+      "offset": [
+        0.0,
+        -0.375,
+        0.0
+      ]
+    },
+    "lsobodymod:fluid_turbine_foot": {
+      "offset": [
+        0.0,
+        -0.375,
+        0.0
+      ]
+    },
+    "lsobodymod:shear_buffer_pin": {
+      "offset": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "lsobodymod:shoulder_exhaust_vent": {
+      "offset": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "lsobodymod:shoulder_rivet_gun": {
+      "offset": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "lsobodymod:flywheel_accumulator": {
+      "offset": [
+        0.0,
+        -0.375,
+        -0.18
+      ]
+    },
+    "lsobodymod:slag_spitter_sac": {
+      "offset": [
+        0.0,
+        -0.25,
+        0.15
+      ]
+    },
+    "lsobodymod:waterjet_nozzle": {
+      "offset": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "lsobodymod:telescopic_mech_hand": {
+      "offset": [
+        0.0,
+        -0.5,
+        0.0
+      ]
+    },
+    "lsobodymod:pile_bunker_fist": {
+      "offset": [
+        0.0,
+        -0.5,
+        0.0
+      ]
+    },
+    "lsobodymod:crusher_saw_claw": {
+      "offset": [
+        0.0,
+        -0.5,
+        0.0
+      ]
+    },
+    "lsobodymod:pneumatic_grenade_hand": {
+      "offset": [
+        0.0,
+        -0.5,
+        0.0
+      ]
+    },
+    "lsobodymod:electric_drive_core": {
+      "offset": [
+        0.0,
+        -0.25,
+        0.15
+      ]
+    },
+    "lsobodymod:soul_electric_sub_core": {
+      "offset": [
+        0.0,
+        -0.25,
+        0.15
+      ]
+    },
+    "lsobodymod:overclocked_tool_hand": {
+      "offset": [
+        0.0,
+        -0.5,
+        0.0
+      ]
+    },
+    "lsobodymod:railgun_arc_claw": {
+      "offset": [
+        0.0,
+        -0.5,
+        0.0
+      ]
+    },
+    "lsobodymod:electric_exoskeleton_leg": {
+      "offset": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "lsobodymod:forearm_tesla_coil": {
+      "offset": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "lsobodymod:soul_overload_capacitor": {
+      "offset": [
+        0.0,
+        -0.25,
+        0.15
+      ]
+    },
+    "lsobodymod:tactical_scanner_visor": {
+      "offset": [
+        0.0,
+        0.375,
+        0.25
+      ]
     }
   }
 }

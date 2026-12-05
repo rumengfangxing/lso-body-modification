@@ -1,0 +1,28 @@
+{
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "biomancy"
+    }
+  ],
+  "type": "biomancy:bio_forging",
+  "bio_forge_tab": "biomancy:misc",
+  "ingredients": [
+    {
+      "item": "biomancy:toxin_gland",
+      "count": 2
+    },
+    {
+      "item": "biomancy:bile",
+      "count": 4
+    },
+    {
+      "item": "biomancy:living_flesh",
+      "count": 2
+    }
+  ],
+  "nutrientsCost": 3,
+  "result": {
+    "item": "lsobodymod:venom_gland"
+  }
+}

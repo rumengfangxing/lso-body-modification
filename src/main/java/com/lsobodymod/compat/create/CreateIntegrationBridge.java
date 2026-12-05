@@ -104,6 +104,62 @@ public final class CreateIntegrationBridge {
         return false;
     }
 
+    /**
+     * Drains up to {@code maxDrain} air from a worn Create Backtank.
+     *
+     * @return actual air drained (&ge; 0)
+     */
+    public static float drainWornBacktank(ServerPlayer player, float maxDrain) {
+        if (player == null || !Float.isFinite(maxDrain) || maxDrain <= 0.0f || !isCreateLoaded()) {
+            return 0.0f;
+        }
+        resolveBacktankMethods();
+        if (maxAirMethod == null) {
+            return 0.0f;
+        }
+        try {
+            if (getWornByMethod != null) {
+                Object wornObj = getWornByMethod.invoke(null, player);
+                if (wornObj instanceof ItemStack worn && !worn.isEmpty()) {
+                    float drained = takeAirFromBacktank(worn, maxDrain);
+                    if (drained > 0.0f) {
+                        return drained;
+                    }
+                }
+            }
+            if (getAllWithAirMethod != null) {
+                Object listObj = getAllWithAirMethod.invoke(null, player);
+                if (listObj instanceof List<?> stacks) {
+                    for (Object obj : stacks) {
+                        if (obj instanceof ItemStack stack && !stack.isEmpty()) {
+                            float drained = takeAirFromBacktank(stack, maxDrain);
+                            if (drained > 0.0f) {
+                                return drained;
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            warnOnce("Failed to drain Create backtank via reflection", t);
+        }
+        return 0.0f;
+    }
+
+    private static float takeAirFromBacktank(ItemStack stack, float maxDrain) {
+        if (!stack.hasTag() || stack.getTag() == null) {
+            return 0.0f;
+        }
+        CompoundTag tag = stack.getTag();
+        float currentAir = tag.getFloat("Air");
+        if (!Float.isFinite(currentAir) || currentAir <= 0.0f) {
+            return 0.0f;
+        }
+        float taken = Math.min(currentAir, maxDrain);
+        tag.putFloat("Air", Math.max(0.0f, currentAir - taken));
+        return taken;
+    }
+
     private static boolean addAirToBacktank(ItemStack stack, float amount) throws Throwable {
         int maxAir = ((Number) maxAirMethod.invoke(null, stack)).intValue();
         if (maxAir <= 0) {

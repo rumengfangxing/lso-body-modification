@@ -4,6 +4,9 @@
     "lsobodymod:native_foot",
     "lsobodymod:test_bio_prosthetic",
     "lsobodymod:test_mech_prosthetic",
-    "lsobodymod:crafted_prosthetic_foot"
+    "lsobodymod:crafted_prosthetic_foot",
+    "lsobodymod:anchored_heavy_foot",
+    "lsobodymod:fluid_turbine_foot",
+    "lsobodymod:bio_prosthetic_foot"
   ]
 }

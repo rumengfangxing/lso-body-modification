@@ -3,6 +3,22 @@
   "values": [
     "lsobodymod:test_mech_organ",
     "lsobodymod:mech_puppet_core",
-    "lsobodymod:mech_eye_visor"
+    "lsobodymod:mech_eye_visor",
+    "lsobodymod:furnace_core",
+    "lsobodymod:side_furnace_core",
+    "lsobodymod:pneumatic_core",
+    "lsobodymod:high_pressure_air_tank",
+    "lsobodymod:copper_fluid_sac",
+    "lsobodymod:shear_buffer_pin",
+    "lsobodymod:shoulder_exhaust_vent",
+    "lsobodymod:shoulder_rivet_gun",
+    "lsobodymod:flywheel_accumulator",
+    "lsobodymod:slag_spitter_sac",
+    "lsobodymod:waterjet_nozzle",
+    "lsobodymod:electric_drive_core",
+    "lsobodymod:soul_electric_sub_core",
+    "lsobodymod:forearm_tesla_coil",
+    "lsobodymod:soul_overload_capacitor",
+    "lsobodymod:tactical_scanner_visor"
   ]
 }

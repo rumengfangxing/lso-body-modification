@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "lsobodymod:test_bionic_interface"
+    "lsobodymod:test_bionic_interface",
+    "lsobodymod:bionic_interface_node"
   ]
 }

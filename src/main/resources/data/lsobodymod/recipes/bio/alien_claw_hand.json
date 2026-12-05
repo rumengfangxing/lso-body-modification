@@ -1,0 +1,32 @@
+{
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "biomancy"
+    }
+  ],
+  "type": "biomancy:bio_forging",
+  "bio_forge_tab": "biomancy:misc",
+  "ingredients": [
+    {
+      "item": "biomancy:living_flesh",
+      "count": 4
+    },
+    {
+      "item": "biomancy:mob_claw",
+      "count": 4
+    },
+    {
+      "item": "biomancy:mob_fang",
+      "count": 4
+    },
+    {
+      "item": "biomancy:mob_sinew",
+      "count": 4
+    }
+  ],
+  "nutrientsCost": 4,
+  "result": {
+    "item": "lsobodymod:alien_claw_hand"
+  }
+}

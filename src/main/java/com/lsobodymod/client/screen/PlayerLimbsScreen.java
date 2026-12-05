@@ -8,11 +8,18 @@ import com.lsobodymod.api.LimbTrackType;
 import com.lsobodymod.api.OrganMountState;
 import com.lsobodymod.api.ProstheticSlot;
 import com.lsobodymod.capability.BodyModificationProvider;
+import com.lsobodymod.item.CopperFluidSacItem;
+import com.lsobodymod.item.ElectricCoreItem;
+import com.lsobodymod.item.FurnaceCoreItem;
+import com.lsobodymod.item.PneumaticCoreItem;
+import com.lsobodymod.logic.FluidSacHandler;
 import com.lsobodymod.logic.PowerAndCoreLogic;
 import com.lsobodymod.logic.SlotCompatibilityValidator;
+import net.minecraftforge.fluids.FluidStack;
 import com.lsobodymod.menu.PlayerLimbsMenu;
 import com.lsobodymod.network.GuiActionPacket;
 import com.lsobodymod.network.ModNetwork;
+import com.lsobodymod.registry.ModItems;
 import com.lsobodymod.registry.ModTags;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
@@ -427,13 +434,30 @@ public class PlayerLimbsScreen extends AbstractContainerScreen<PlayerLimbsMenu> 
                 : 0.0f;
         float upkeepSU = cap != null ? PowerAndCoreLogic.getUpkeepSU(cap) : 0.0f;
 
-        if (limbState != null && limbState.getTrackType() == LimbTrackType.BIO_PROSTHETIC) {
+        if (mountState != null && mountState.hasOrgan() && mountState.getOrganStack().getItem() instanceof CopperFluidSacItem && cap != null) {
+            FluidStack fs = FluidSacHandler.getImplantedFluid(cap);
+            int maxMb = FluidSacHandler.getDynamicMaxMb(minecraft != null ? minecraft.player : null, cap);
+            line1 = fs.isEmpty() ? Component.translatable("gui.lsobodymod.power.fluid") : fs.getDisplayName();
+            line2 = Component.literal(fs.getAmount() + "/" + maxMb + "mB");
+        } else if (mountState != null && mountState.hasOrgan() && mountState.getOrganStack().getItem() instanceof FurnaceCoreItem) {
+            line1 = Component.translatable("gui.lsobodymod.power.fuel");
+            line2 = Component.literal(Math.round(mountState.getLocalEnergy()) + "/" + Math.round(mountState.getMaxLocalEnergy()));
+        } else if (mountState != null && mountState.hasOrgan() && mountState.getOrganStack().is(ModItems.FLYWHEEL_ACCUMULATOR.get())) {
+            line1 = Component.translatable("gui.lsobodymod.power.kinetic");
+            line2 = Component.literal(Math.round(mountState.getLocalEnergy()) + "/" + Math.round(mountState.getMaxLocalEnergy()));
+        } else if (mountState != null && mountState.hasOrgan() && mountState.getOrganStack().is(ModItems.BROOD_POUCH.get())) {
+            line1 = Component.translatable("gui.lsobodymod.power.brood");
+            line2 = Component.literal(Math.round(mountState.getLocalEnergy()) + "/" + Math.round(mountState.getMaxLocalEnergy()));
+        } else if (mountState != null && mountState.hasOrgan() && mountState.getOrganStack().is(ModTags.Items.ORGANS_BIO)) {
+            line1 = Component.translatable("gui.lsobodymod.power.stb");
+            line2 = Component.literal(Math.round(mountState.getLocalStability()) + "%");
+        } else if (limbState != null && limbState.getTrackType() == LimbTrackType.BIO_PROSTHETIC) {
             line1 = Component.translatable("gui.lsobodymod.power.stb");
             line2 = Component.literal(Math.round(limbState.getStability()) + "%");
         } else if (cap != null && cap.getFeBuffer() > 0) {
             line1 = Component.literal("FE");
             line2 = Component.literal(cap.getFeBuffer() + "/" + cap.getMaxFeBuffer());
-        } else if (cap != null && cap.getAirBuffer() > 0.0f) {
+        } else if (cap != null && cap.getMaxAirBuffer() > 0.0f) {
             line1 = Component.literal("Air");
             line2 = Component.literal(Math.round(cap.getAirBuffer()) + "/" + Math.round(cap.getMaxAirBuffer()));
         } else if (availSU > 0.0f) {
@@ -582,6 +606,52 @@ public class PlayerLimbsScreen extends AbstractContainerScreen<PlayerLimbsMenu> 
                                 mouseX, mouseY);
                     }
                     return;
+                }
+                if (relX >= 290 && relX < 340 && mountState.hasOrgan()) {
+                    ItemStack organ = mountState.getOrganStack();
+                    if (organ.getItem() instanceof FurnaceCoreItem) {
+                        g.renderComponentTooltip(this.font,
+                                List.of(Component.translatable("gui.lsobodymod.slot_hint.feed_fuel").withStyle(ChatFormatting.GOLD)),
+                                mouseX, mouseY);
+                        return;
+                    }
+                    if (organ.getItem() instanceof CopperFluidSacItem) {
+                        FluidStack fs = FluidSacHandler.getImplantedFluid(cap);
+                        int maxMb = FluidSacHandler.getDynamicMaxMb(minecraft != null ? minecraft.player : null, cap);
+                        List<Component> lines = new ArrayList<>();
+                        if (fs.isEmpty()) {
+                            lines.add(Component.translatable("tooltip.lsobodymod.copper_fluid_sac.empty", maxMb).withStyle(ChatFormatting.GRAY));
+                        } else {
+                            lines.add(Component.translatable("tooltip.lsobodymod.copper_fluid_sac.filled",
+                                    fs.getDisplayName(), fs.getAmount(), maxMb).withStyle(ChatFormatting.AQUA));
+                        }
+                        lines.add(Component.translatable("gui.lsobodymod.slot_hint.feed_fluid").withStyle(ChatFormatting.DARK_AQUA));
+                        g.renderComponentTooltip(this.font, lines, mouseX, mouseY);
+                        return;
+                    }
+                    if (organ.getItem() instanceof PneumaticCoreItem) {
+                        g.renderComponentTooltip(this.font,
+                                List.of(Component.translatable("gui.lsobodymod.slot_hint.feed_air").withStyle(ChatFormatting.AQUA)),
+                                mouseX, mouseY);
+                        return;
+                    }
+                    if (organ.getItem() instanceof ElectricCoreItem) {
+                        g.renderComponentTooltip(this.font,
+                                List.of(Component.translatable("gui.lsobodymod.slot_hint.feed_fe").withStyle(ChatFormatting.LIGHT_PURPLE)),
+                                mouseX, mouseY);
+                        return;
+                    }
+                    if (organ.is(ModTags.Items.ORGANS_BIO)) {
+                        List<Component> bioHints = new ArrayList<>();
+                        bioHints.add(Component.translatable("gui.lsobodymod.tooltip.stability",
+                                String.format("%.1f", mountState.getLocalStability())).withStyle(ChatFormatting.AQUA));
+                        bioHints.add(Component.translatable("gui.lsobodymod.slot_hint.feed_bio_stb").withStyle(ChatFormatting.GREEN));
+                        if (organ.is(ModItems.ABYSSAL_MAW.get())) {
+                            bioHints.add(Component.translatable("gui.lsobodymod.slot_hint.feed_maw").withStyle(ChatFormatting.DARK_PURPLE));
+                        }
+                        g.renderComponentTooltip(this.font, bioHints, mouseX, mouseY);
+                        return;
+                    }
                 }
             }
         }
@@ -751,6 +821,10 @@ public class PlayerLimbsScreen extends AbstractContainerScreen<PlayerLimbsMenu> 
                 } else if (button == 1) {
                     ModNetwork.sendToServer(GuiActionPacket.ofInterface(GuiActionPacket.Action.REMOVE_ORGAN, selectedInterfaceSlot));
                 }
+                return true;
+            }
+            if (relX >= 290 && relX < 340 && !availableIfaces.isEmpty() && !carried.isEmpty() && button == 0) {
+                ModNetwork.sendToServer(GuiActionPacket.ofInterface(GuiActionPacket.Action.FEED_ORGAN_RESOURCE, selectedInterfaceSlot));
                 return true;
             }
         }

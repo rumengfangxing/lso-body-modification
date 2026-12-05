@@ -221,6 +221,9 @@ public final class SlotCompatibilityValidator {
         if (nature == InterfaceNature.MECHANICAL && isBioOrgan) {
             return false;
         }
+        if (nature == InterfaceNature.BIONIC && !isBioOrgan) {
+            return false;
+        }
 
         boolean slotMatch = organStack.is(slot.getAnatomicalTag())
                 || (slot.isPrimaryCoreSlot() && organStack.is(ModTags.Items.ORGAN_CORE_PRIMARY))

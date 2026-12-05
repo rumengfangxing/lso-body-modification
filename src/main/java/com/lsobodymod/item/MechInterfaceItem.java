@@ -14,13 +14,20 @@ import java.util.List;
  * Mechanical interface module enabling mechanical organ mounting in body slots.
  */
 public class MechInterfaceItem extends Item {
+    private final String tooltipKey;
+
     public MechInterfaceItem(Properties properties) {
+        this(properties, "tooltip.lsobodymod.silk_tendon_interface");
+    }
+
+    public MechInterfaceItem(Properties properties, String tooltipKey) {
         super(properties);
+        this.tooltipKey = tooltipKey != null ? tooltipKey : "tooltip.lsobodymod.silk_tendon_interface";
     }
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("tooltip.lsobodymod.silk_tendon_interface").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable(this.tooltipKey).withStyle(ChatFormatting.GRAY));
         super.appendHoverText(stack, level, tooltip, flag);
     }
 }

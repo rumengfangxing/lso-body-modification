@@ -62,6 +62,12 @@ public final class ModNetwork {
                     .decoder(SyncMechMaterialsPacket::new)
                     .consumerMainThread(SyncMechMaterialsPacket::handle)
                     .add();
+
+            CHANNEL.messageBuilder(MovementContextPacket.class, nextPacketId++, NetworkDirection.PLAY_TO_SERVER)
+                    .encoder(MovementContextPacket::encode)
+                    .decoder(MovementContextPacket::new)
+                    .consumerMainThread(MovementContextPacket::handle)
+                    .add();
         });
     }
 

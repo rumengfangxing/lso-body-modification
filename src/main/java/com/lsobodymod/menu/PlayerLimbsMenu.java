@@ -1,6 +1,7 @@
 package com.lsobodymod.menu;
 
 import com.lsobodymod.api.IBodyModificationCapability;
+import com.lsobodymod.api.IScaledMechProsthetic;
 import com.lsobodymod.api.InterfaceNature;
 import com.lsobodymod.api.InterfaceSlot;
 import com.lsobodymod.api.LimbState;
@@ -12,11 +13,24 @@ import com.lsobodymod.capability.BodyModificationProvider;
 import com.lsobodymod.compat.biomass.BiomassBridgeRegistry;
 import com.lsobodymod.compat.biomass.IBiomassBridge;
 import com.lsobodymod.data.CraftedProstheticMaterialManager;
+import com.lsobodymod.item.BioOrganItem;
+import com.lsobodymod.item.BioStabilizerSerumItem;
+import com.lsobodymod.item.CopperFluidSacItem;
 import com.lsobodymod.item.CraftedProstheticItem;
+import com.lsobodymod.item.ElectricCoreItem;
+import com.lsobodymod.item.FurnaceCoreItem;
+import com.lsobodymod.item.PneumaticCoreItem;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.energy.IEnergyStorage;
+import com.lsobodymod.logic.BioOrganHandler;
+import com.lsobodymod.logic.FluidSacHandler;
+import com.lsobodymod.logic.FuelHelper;
 import com.lsobodymod.logic.GrowthFormulaHelper;
 import com.lsobodymod.logic.HandLockHandler;
 import com.lsobodymod.logic.PowerAndCoreLogic;
 import com.lsobodymod.logic.SlotCompatibilityValidator;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import com.lsobodymod.network.ModNetwork;
 import com.lsobodymod.network.SyncBodyModificationPacket;
 import com.lsobodymod.registry.ModItems;
@@ -212,6 +226,14 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
                     float kMod = mat != null ? mat.kMod() : 0.25f;
                     float kHp = mat != null ? mat.kHp() : 0.25f;
                     maxDur = GrowthFormulaHelper.computeMaxDurability(baseDur, kMod, kHp, cap, player);
+                } else if (toInstall.getItem() instanceof IScaledMechProsthetic scaled) {
+                    maxDur = GrowthFormulaHelper.computeMaxDurability(
+                            scaled.getBaseDurability(toInstall),
+                            scaled.getKMod(toInstall),
+                            scaled.getKHp(toInstall),
+                            cap,
+                            player
+                    );
                 } else if (toInstall.isDamageableItem()) {
                     maxDur = Math.max(1.0f, toInstall.getMaxDamage());
                 } else {
@@ -220,7 +242,8 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
                 float curDur;
                 if (hasStoredFloat(toInstall, TAG_STORED_DURABILITY)) {
                     float storedDur = readStoredFloat(toInstall, TAG_STORED_DURABILITY, maxDur);
-                    if (toInstall.getItem() instanceof CraftedProstheticItem) {
+                    if (toInstall.getItem() instanceof CraftedProstheticItem
+                            || toInstall.getItem() instanceof IScaledMechProsthetic) {
                         float storedMax = Math.max(1.0f, readStoredFloat(toInstall, TAG_STORED_MAX_DURABILITY, maxDur));
                         float ratio = Math.max(0.0f, Math.min(1.0f, storedDur / storedMax));
                         curDur = maxDur * ratio;
@@ -274,6 +297,9 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
             if (mount.hasOrgan()) {
                 ItemStack oldOrgan = mount.getOrganStack().copy();
                 writeStoredEnergy(oldOrgan, mount.getLocalEnergy());
+                if (oldOrgan.is(ModItems.COPPER_FLUID_SAC.get())) {
+                    FluidSacHandler.onRemoveFluidSac(cap, oldOrgan);
+                }
                 returnStackToPlayer(player, oldOrgan);
                 mount.setOrganStack(ItemStack.EMPTY);
                 mount.setMaxLocalEnergy(0.0f);
@@ -288,7 +314,7 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
             setCarried(carried);
             mount.setInterfaceStack(toInstall);
 
-            PowerAndCoreLogic.recomputePowerState(cap);
+            PowerAndCoreLogic.recomputePowerState(player, cap);
             syncCapability(player, cap);
         });
     }
@@ -307,7 +333,11 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
                 return;
             }
             if (!SlotCompatibilityValidator.canInstallOrgan(cap, slot, carried)) {
-                player.displayClientMessage(Component.translatable("message.lsobodymod.incompatible_organ"), true);
+                if (carried.is(ModTags.Items.ORGANS_BIO) && !BioOrganItem.isPurified(carried)) {
+                    player.displayClientMessage(Component.translatable("message.lsobodymod.bio_organ_unpurified"), true);
+                } else {
+                    player.displayClientMessage(Component.translatable("message.lsobodymod.incompatible_organ"), true);
+                }
                 return;
             }
 
@@ -315,6 +345,9 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
             if (mount.hasOrgan()) {
                 ItemStack oldOrgan = mount.getOrganStack().copy();
                 writeStoredEnergy(oldOrgan, mount.getLocalEnergy());
+                if (oldOrgan.is(ModItems.COPPER_FLUID_SAC.get())) {
+                    FluidSacHandler.onRemoveFluidSac(cap, oldOrgan);
+                }
                 returnStackToPlayer(player, oldOrgan);
             }
 
@@ -322,17 +355,50 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
             setCarried(carried);
             mount.setOrganStack(toInstall);
             if (toInstall.is(ModTags.Items.ORGANS_BIO)) {
-                mount.setMaxLocalEnergy(0.0f);
-                mount.setLocalEnergy(0.0f);
+                float bioSU = BioOrganHandler.getBioEquivalentSU(player, cap);
+                if (toInstall.is(ModItems.BROOD_POUCH.get())) {
+                    float maxBrood = Math.max(3.0f, Math.min(8.0f,
+                            Math.round(GrowthFormulaHelper.computeScaledCapacity(3.0f, 0.50f, 0.50f, cap, bioSU, 0.0f))));
+                    mount.setMaxLocalEnergy(maxBrood);
+                    mount.setLocalEnergy(readStoredEnergy(toInstall, 1.0f));
+                } else if (toInstall.is(ModItems.FUNGAL_SAC.get()) && slot.isSecondaryCoreSlot()) {
+                    float maxReserve = GrowthFormulaHelper.computeScaledCapacity(50.0f, 0.50f, 0.50f, cap, bioSU, 0.0f);
+                    mount.setMaxLocalEnergy(maxReserve);
+                    mount.setLocalEnergy(readStoredEnergy(toInstall, 0.0f));
+                } else {
+                    mount.setMaxLocalEnergy(0.0f);
+                    mount.setLocalEnergy(0.0f);
+                }
                 mount.setLocalStability(BIO_BREAK_IN_STABILITY);
             } else {
-                mount.setMaxLocalEnergy(ORGAN_DEFAULT_MAX_ENERGY);
+                float baseMax = ORGAN_DEFAULT_MAX_ENERGY;
+                if (toInstall.getItem() instanceof FurnaceCoreItem furnace) {
+                    baseMax = GrowthFormulaHelper.computeScaledCapacity(
+                            furnace.getBaseMaxEnergy(), 0.50f, 0.35f, cap,
+                            PowerAndCoreLogic.getAvailableSU(player, cap), PowerAndCoreLogic.getUpkeepSU(cap)
+                    );
+                } else if (toInstall.getItem() instanceof PneumaticCoreItem pneumatic) {
+                    baseMax = GrowthFormulaHelper.computeScaledCapacity(
+                            pneumatic.getBaseMaxEnergy(), 0.45f, 0.35f, cap,
+                            PowerAndCoreLogic.getAvailableSU(player, cap), PowerAndCoreLogic.getUpkeepSU(cap)
+                    );
+                }
+                mount.setMaxLocalEnergy(baseMax);
                 mount.setLocalEnergy(readStoredEnergy(toInstall, 0.0f));
                 mount.setLocalStability(LimbState.DEFAULT_NATIVE_STABILITY);
             }
             mount.setActive(true);
+            if (toInstall.is(ModItems.COPPER_FLUID_SAC.get())) {
+                FluidSacHandler.onInstallFluidSac(cap, toInstall);
+            }
 
-            PowerAndCoreLogic.recomputePowerState(cap);
+            PowerAndCoreLogic.recomputePowerState(player, cap);
+            if (toInstall.getItem() instanceof ElectricCoreItem) {
+                int itemFe = ElectricCoreItem.getStoredFe(toInstall);
+                if (itemFe > 0) {
+                    cap.setFeBuffer(cap.getFeBuffer() + itemFe);
+                }
+            }
             syncCapability(player, cap);
         });
     }
@@ -379,7 +445,7 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
                 }
                 for (InterfaceSlot iSlot : InterfaceSlot.values()) {
                     if (iSlot.parentArmSlot() == slot) {
-                        popInterfaceMount(player, cap.getOrganMount(iSlot));
+                        popInterfaceMount(player, cap, cap.getOrganMount(iSlot));
                     }
                 }
             } else if (slot.isLeg()) {
@@ -423,8 +489,8 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
             if (!mount.hasInterface() && !mount.hasOrgan()) {
                 return;
             }
-            popInterfaceMount(player, mount);
-            PowerAndCoreLogic.recomputePowerState(cap);
+            popInterfaceMount(player, cap, mount);
+            PowerAndCoreLogic.recomputePowerState(player, cap);
             syncCapability(player, cap);
         });
     }
@@ -443,12 +509,19 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
             }
             ItemStack oldOrgan = mount.getOrganStack().copy();
             writeStoredEnergy(oldOrgan, mount.getLocalEnergy());
+            if (oldOrgan.is(ModItems.COPPER_FLUID_SAC.get())) {
+                FluidSacHandler.onRemoveFluidSac(cap, oldOrgan);
+            } else if (oldOrgan.getItem() instanceof ElectricCoreItem electric) {
+                int takeFe = Math.min(cap.getFeBuffer(), electric.getBaseMaxFe());
+                ElectricCoreItem.setStoredFe(oldOrgan, takeFe, electric.getBaseMaxFe());
+                cap.setFeBuffer(Math.max(0, cap.getFeBuffer() - takeFe));
+            }
             returnStackToPlayer(player, oldOrgan);
             mount.setOrganStack(ItemStack.EMPTY);
             mount.setMaxLocalEnergy(0.0f);
             mount.setLocalEnergy(0.0f);
             mount.setLocalStability(LimbState.DEFAULT_NATIVE_STABILITY);
-            PowerAndCoreLogic.recomputePowerState(cap);
+            PowerAndCoreLogic.recomputePowerState(player, cap);
             syncCapability(player, cap);
         });
     }
@@ -479,6 +552,7 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
                 player.displayClientMessage(Component.translatable("message.lsobodymod.no_bandage_item"), true);
                 return;
             }
+            healAmount *= BioOrganHandler.getBandageHealMultiplier(cap);
             BodyDamageUtil.healBodyPart(player, part, healAmount);
             syncCapability(player, cap);
         });
@@ -489,9 +563,19 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
             return;
         }
         BodyModificationProvider.get(player).ifPresent(cap -> {
+            float bioSU = BioOrganHandler.getBioEquivalentSU(player, cap);
+            float serumGain = GrowthFormulaHelper.computeScaledEffect(35.0f, 0.40f, 0.20f, cap, bioSU, 0.0f);
+
             if (slot != null) {
                 LimbState limb = cap.getLimbState(slot);
                 if (limb.getTrackType() == LimbTrackType.BIO_PROSTHETIC && limb.getStability() < 100.0f) {
+                    if (consumeOneBioStabilizer(player)) {
+                        limb.setStability(limb.getStability() + serumGain);
+                        player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                                SoundEvents.BREWING_STAND_BREW, SoundSource.PLAYERS, 0.65f, 1.15f);
+                        syncCapability(player, cap);
+                        return;
+                    }
                     if (!PowerAndCoreLogic.trySynergizeBioStability(player, cap, slot, 15.0f, 2)) {
                         player.displayClientMessage(Component.translatable("message.lsobodymod.stabilize_failed"), true);
                         return;
@@ -506,6 +590,13 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
                 if (mount.hasOrgan()
                         && mount.getOrganStack().is(ModTags.Items.ORGANS_BIO)
                         && mount.getLocalStability() < 100.0f) {
+                    if (consumeOneBioStabilizer(player)) {
+                        mount.setLocalStability(mount.getLocalStability() + serumGain);
+                        player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                                SoundEvents.BREWING_STAND_BREW, SoundSource.PLAYERS, 0.65f, 1.15f);
+                        syncCapability(player, cap);
+                        return;
+                    }
                     float bioEfficiency = PowerAndCoreLogic.getBioCoreEfficiency(cap);
                     IBiomassBridge bridge = BiomassBridgeRegistry.get();
                     if (bioEfficiency <= 0.0f || !bridge.isFungified(player) || !bridge.consumeBiomass(player, 2)) {
@@ -520,6 +611,37 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
 
             player.displayClientMessage(Component.translatable("message.lsobodymod.not_bio_prosthetic"), true);
         });
+    }
+
+    private boolean consumeOneBioStabilizer(ServerPlayer player) {
+        ItemStack carried = getCarried();
+        if (BioStabilizerSerumItem.isStabilizer(carried)) {
+            ItemStack remainder = BioStabilizerSerumItem.getContainerRemainder(carried);
+            carried.shrink(1);
+            if (carried.isEmpty() && !remainder.isEmpty()) {
+                setCarried(remainder);
+            } else {
+                setCarried(carried);
+                if (!remainder.isEmpty()) {
+                    returnStackToPlayer(player, remainder);
+                }
+            }
+            return true;
+        }
+        Inventory inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack stack = inv.getItem(i);
+            if (BioStabilizerSerumItem.isStabilizer(stack)) {
+                ItemStack remainder = BioStabilizerSerumItem.getContainerRemainder(stack);
+                stack.shrink(1);
+                if (!remainder.isEmpty()) {
+                    returnStackToPlayer(player, remainder);
+                }
+                inv.setChanged();
+                return true;
+            }
+        }
+        return false;
     }
 
     public void handleCareWrenchRepair(ServerPlayer player, ProstheticSlot slot) {
@@ -615,6 +737,189 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
         });
     }
 
+    /**
+     * Handles clicking the 4th Energy/Status box in {@code PlayerLimbsScreen} with a carried item
+     * to feed fuel to {@link FurnaceCoreItem}, fill/drain fluid for {@link CopperFluidSacItem},
+     * or transfer air/energy to {@link PneumaticCoreItem} without opening an extra GUI.
+     */
+    public void handleFeedOrganResource(ServerPlayer player, InterfaceSlot slot) {
+        if (player == null || slot == null) {
+            return;
+        }
+        ItemStack carried = getCarried();
+        if (carried.isEmpty()) {
+            return;
+        }
+        BodyModificationProvider.get(player).ifPresent(cap -> {
+            OrganMountState mount = cap.getOrganMount(slot);
+            if (!mount.hasOrgan()) {
+                return;
+            }
+            ItemStack organ = mount.getOrganStack();
+
+            // 1. Furnace Core / Side Furnace Core fuel feeding
+            if (organ.getItem() instanceof FurnaceCoreItem) {
+                PowerAndCoreLogic.recomputePowerState(player, cap);
+                if (mount.getLocalEnergy() >= mount.getMaxLocalEnergy() - 0.1f) {
+                    return;
+                }
+                FuelHelper.FuelFeedResult feed = FuelHelper.tryExtractFuelFromStack(carried);
+                if (!feed.consumed()) {
+                    return;
+                }
+                if (feed.replaceWholeStack()) {
+                    setCarried(feed.remainderStack());
+                } else {
+                    carried.shrink(1);
+                    if (carried.isEmpty() && !feed.remainderStack().isEmpty()) {
+                        setCarried(feed.remainderStack());
+                    } else {
+                        setCarried(carried);
+                        if (!feed.remainderStack().isEmpty()) {
+                            returnStackToPlayer(player, feed.remainderStack());
+                        }
+                    }
+                }
+                mount.setLocalEnergy(mount.getLocalEnergy() + feed.energyUnits());
+                cap.setFuelBurnTicks(Math.min(600, cap.getFuelBurnTicks() + 100));
+                player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                        SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 0.55f, 1.05f);
+                PowerAndCoreLogic.recomputePowerState(player, cap);
+                syncCapability(player, cap);
+                return;
+            }
+
+            // 2. Copper Fluid Sac fluid fill / drain
+            if (organ.getItem() instanceof CopperFluidSacItem) {
+                FluidSacHandler.GuiFluidFeedResult res = FluidSacHandler.handleGuiFluidInteract(player, cap, carried);
+                if (res.changed()) {
+                    setCarried(res.updatedCarried());
+                    if (!res.extraRemainder().isEmpty()) {
+                        returnStackToPlayer(player, res.extraRemainder());
+                    }
+                    syncCapability(player, cap);
+                }
+                return;
+            }
+
+            // 3. Pneumatic Core air/redstone charging
+            if (organ.getItem() instanceof PneumaticCoreItem) {
+                PowerAndCoreLogic.recomputePowerState(player, cap);
+                boolean updated = false;
+                if (carried.hasTag() && carried.getTag() != null && carried.getTag().contains("Air")) {
+                    float availAir = carried.getTag().getFloat("Air");
+                    if (Float.isFinite(availAir) && availAir > 0.0f) {
+                        float needAir = Math.max(0.0f, cap.getMaxAirBuffer() - cap.getAirBuffer());
+                        float needEnergy = Math.max(0.0f, mount.getMaxLocalEnergy() - mount.getLocalEnergy());
+                        float take = Math.min(availAir, Math.max(needAir / 4.0f, needEnergy / 4.0f));
+                        if (take > 0.1f) {
+                            carried.getTag().putFloat("Air", Math.max(0.0f, availAir - take));
+                            mount.setLocalEnergy(mount.getLocalEnergy() + take * 4.0f);
+                            cap.setAirBuffer(cap.getAirBuffer() + take * 4.0f);
+                            updated = true;
+                        }
+                    }
+                } else if (carried.is(Items.REDSTONE)
+                        && (mount.getLocalEnergy() < mount.getMaxLocalEnergy() || cap.getAirBuffer() < cap.getMaxAirBuffer())) {
+                    carried.shrink(1);
+                    setCarried(carried);
+                    mount.setLocalEnergy(mount.getLocalEnergy() + 30.0f);
+                    cap.setAirBuffer(cap.getAirBuffer() + 25.0f);
+                    updated = true;
+                }
+                if (updated) {
+                    player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.PISTON_EXTEND, SoundSource.PLAYERS, 0.5f, 1.3f);
+                    PowerAndCoreLogic.recomputePowerState(player, cap);
+                    syncCapability(player, cap);
+                }
+                return;
+            }
+
+            // 4. Electric Drive Core / Soul-Electric Sub-Core FE charging
+            if (organ.getItem() instanceof ElectricCoreItem) {
+                PowerAndCoreLogic.recomputePowerState(player, cap);
+                int free = Math.max(0, cap.getMaxFeBuffer() - cap.getFeBuffer());
+                if (free <= 0) {
+                    return;
+                }
+                int gained = 0;
+                IEnergyStorage itemEnergy = carried.getCapability(ForgeCapabilities.ENERGY).resolve().orElse(null);
+                if (itemEnergy != null && itemEnergy.canExtract()) {
+                    gained = itemEnergy.extractEnergy(Math.min(4000, free), false);
+                } else if (carried.is(Items.REDSTONE)) {
+                    carried.shrink(1);
+                    setCarried(carried);
+                    gained = 250;
+                } else if (carried.is(Items.REDSTONE_BLOCK)) {
+                    carried.shrink(1);
+                    setCarried(carried);
+                    gained = 2500;
+                }
+                if (gained > 0) {
+                    cap.setFeBuffer(cap.getFeBuffer() + gained);
+                    player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 0.45f, 1.45f);
+                    syncCapability(player, cap);
+                }
+                return;
+            }
+
+            // 5. Bio Organ direct stabilization via carried stabilizer serum / Biomancy serum
+            if (organ.is(ModTags.Items.ORGANS_BIO) && BioStabilizerSerumItem.isStabilizer(carried)
+                    && mount.getLocalStability() < 100.0f) {
+                float bioSU = BioOrganHandler.getBioEquivalentSU(player, cap);
+                float gain = GrowthFormulaHelper.computeScaledEffect(35.0f, 0.40f, 0.20f, cap, bioSU, 0.0f);
+                ItemStack remainder = BioStabilizerSerumItem.getContainerRemainder(carried);
+                carried.shrink(1);
+                if (carried.isEmpty() && !remainder.isEmpty()) {
+                    setCarried(remainder);
+                } else {
+                    setCarried(carried);
+                    if (!remainder.isEmpty()) {
+                        returnStackToPlayer(player, remainder);
+                    }
+                }
+                mount.setLocalStability(mount.getLocalStability() + gain);
+                player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                        SoundEvents.BREWING_STAND_BREW, SoundSource.PLAYERS, 0.65f, 1.15f);
+                syncCapability(player, cap);
+                return;
+            }
+
+            // 6. Abyssal Maw direct raw-meat / rotten-flesh / Biomancy flesh feeding
+            if (organ.is(ModItems.ABYSSAL_MAW.get()) && isAbyssalMawFeed(carried)) {
+                carried.shrink(1);
+                setCarried(carried);
+                player.getFoodData().eat(3, 0.5f);
+                mount.setLocalStability(mount.getLocalStability() + 10.0f);
+                IBiomassBridge bridge = BiomassBridgeRegistry.get();
+                if (bridge.isFungified(player)) {
+                    bridge.addBiomass(player, 2);
+                }
+                player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                        SoundEvents.GENERIC_EAT, SoundSource.PLAYERS, 0.75f, 0.85f);
+                syncCapability(player, cap);
+            }
+        });
+    }
+
+    private static boolean isAbyssalMawFeed(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        if (stack.is(Items.ROTTEN_FLESH)) {
+            return true;
+        }
+        var food = stack.getFoodProperties(null);
+        if (food != null && food.isMeat()) {
+            return true;
+        }
+        ResourceLocation key = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        return key != null && "biomancy".equals(key.getNamespace())
+                && (key.getPath().contains("flesh") || key.getPath().contains("meat") || key.getPath().contains("nutrient"));
+    }
+
     // --- Helpers ---
 
     private boolean checkCombatLocked(ServerPlayer player, IBodyModificationCapability cap) {
@@ -636,7 +941,7 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
             if (iSlot.parentArmSlot() == armSlot) {
                 OrganMountState mount = cap.getOrganMount(iSlot);
                 if (mount.hasInterface() || mount.hasOrgan()) {
-                    popInterfaceMount(player, mount);
+                    popInterfaceMount(player, cap, mount);
                 }
             }
         }
@@ -653,7 +958,7 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
             OrganMountState mount = cap.getOrganMount(iSlot);
             if (mount.hasInterface()
                     && BodyModificationCapability.resolveInterfaceNature(mount.getInterfaceStack()) == InterfaceNature.BIONIC) {
-                popInterfaceMount(player, mount);
+                popInterfaceMount(player, cap, mount);
             }
         }
     }
@@ -740,10 +1045,13 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
         writeStoredFloat(stack, TAG_STORED_ENERGY, energy);
     }
 
-    private void popInterfaceMount(ServerPlayer player, OrganMountState mount) {
+    private void popInterfaceMount(ServerPlayer player, IBodyModificationCapability cap, OrganMountState mount) {
         if (mount.hasOrgan()) {
             ItemStack oldOrgan = mount.getOrganStack().copy();
             writeStoredEnergy(oldOrgan, mount.getLocalEnergy());
+            if (oldOrgan.is(ModItems.COPPER_FLUID_SAC.get())) {
+                FluidSacHandler.onRemoveFluidSac(cap, oldOrgan);
+            }
             returnStackToPlayer(player, oldOrgan);
         }
         if (mount.hasInterface()) {

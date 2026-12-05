@@ -2,6 +2,14 @@
   "replace": false,
   "values": [
     "lsobodymod:test_bio_organ",
-    "lsobodymod:test_mech_organ"
+    "lsobodymod:test_mech_organ",
+    "lsobodymod:furnace_core",
+    "lsobodymod:pneumatic_core",
+    "lsobodymod:electric_drive_core",
+    "lsobodymod:infection_core",
+    "lsobodymod:calcified_core",
+    "lsobodymod:flesh_core",
+    "lsobodymod:abyssal_maw",
+    "lsobodymod:martyrs_proof"
   ]
 }

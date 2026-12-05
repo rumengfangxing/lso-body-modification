@@ -1,0 +1,26 @@
+{
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "biomancy"
+    }
+  ],
+  "type": "biomancy:bio_brewing",
+  "ingredients": [
+    {
+      "item": "biomancy:healing_additive"
+    },
+    {
+      "item": "biomancy:hormone_secretion"
+    }
+  ],
+  "reactant": {
+    "item": "biomancy:vial"
+  },
+  "nutrientsCost": 2,
+  "processingTime": 120,
+  "result": {
+    "item": "lsobodymod:bio_stabilizer_serum",
+    "count": 2
+  }
+}

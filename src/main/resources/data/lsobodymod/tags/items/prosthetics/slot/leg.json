@@ -4,6 +4,9 @@
     "lsobodymod:native_leg",
     "lsobodymod:test_bio_prosthetic",
     "lsobodymod:test_mech_prosthetic",
-    "lsobodymod:crafted_prosthetic_leg"
+    "lsobodymod:crafted_prosthetic_leg",
+    "lsobodymod:pneumatic_leap_leg",
+    "lsobodymod:electric_exoskeleton_leg",
+    "lsobodymod:bio_prosthetic_leg"
   ]
 }

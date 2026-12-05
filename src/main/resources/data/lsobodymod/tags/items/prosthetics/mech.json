@@ -7,6 +7,18 @@
     "lsobodymod:crafted_prosthetic_leg",
     "lsobodymod:crafted_prosthetic_foot",
     "lsobodymod:mech_drive_shaft_arm",
-    "lsobodymod:mech_tool_hand"
+    "lsobodymod:mech_tool_hand",
+    "lsobodymod:andesite_mech_arm",
+    "lsobodymod:brass_mech_arm",
+    "lsobodymod:pneumatic_leap_leg",
+    "lsobodymod:anchored_heavy_foot",
+    "lsobodymod:fluid_turbine_foot",
+    "lsobodymod:telescopic_mech_hand",
+    "lsobodymod:pile_bunker_fist",
+    "lsobodymod:crusher_saw_claw",
+    "lsobodymod:pneumatic_grenade_hand",
+    "lsobodymod:overclocked_tool_hand",
+    "lsobodymod:railgun_arc_claw",
+    "lsobodymod:electric_exoskeleton_leg"
   ]
 }

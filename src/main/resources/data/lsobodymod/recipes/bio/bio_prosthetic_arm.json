@@ -1,0 +1,28 @@
+{
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "biomancy"
+    }
+  ],
+  "type": "biomancy:bio_forging",
+  "bio_forge_tab": "biomancy:misc",
+  "ingredients": [
+    {
+      "item": "biomancy:living_flesh",
+      "count": 4
+    },
+    {
+      "item": "biomancy:mob_sinew",
+      "count": 6
+    },
+    {
+      "item": "biomancy:bone_fragments",
+      "count": 6
+    }
+  ],
+  "nutrientsCost": 3,
+  "result": {
+    "item": "lsobodymod:bio_prosthetic_arm"
+  }
+}

@@ -5,9 +5,13 @@
 
 ## 1. 当前待交付清单
 
-- **当前无待交付美术外包项（0 项待办）**。
+- [01_sprint_b_batch1_cores_arms_tanks.md](01_sprint_b_batch1_cores_arms_tanks.md)：**Sprint B 第一批（7 件）**——`furnace_core`、`side_furnace_core`、`pneumatic_core`、`andesite_mech_arm`、`brass_mech_arm`、`high_pressure_air_tank`、`copper_fluid_sac`。
+- [02_sprint_b_batch2_legs_organs.md](02_sprint_b_batch2_legs_organs.md)：**Sprint B 第二批（9 件）**——`pneumatic_leap_leg`、`anchored_heavy_foot`、`fluid_turbine_foot`、`shear_buffer_pin`、`shoulder_exhaust_vent`、`shoulder_rivet_gun`、`flywheel_accumulator`、`slag_spitter_sac`、`waterjet_nozzle`。
+- [03_sprint_b_batch3_hands_weapons.md](03_sprint_b_batch3_hands_weapons.md)：**Sprint B 第三批（4 件）**——`telescopic_mech_hand`、`pile_bunker_fist`、`crusher_saw_claw`、`pneumatic_grenade_hand`。
+- [04_sprint_c_endgame_electric_soul.md](04_sprint_c_endgame_electric_soul.md)：**Sprint C 终局电驱与魂电（8 件）**——`electric_drive_core`、`soul_electric_sub_core`、`overclocked_tool_hand`、`railgun_arc_claw`、`electric_exoskeleton_leg`、`forearm_tesla_coil`、`soul_overload_capacitor`、`tactical_scanner_visor`。
+- [05_bio_line_organs_and_hand.md](05_bio_line_organs_and_hand.md)：**生物改造线（13 件新增资产）**——`bio_prosthetic_hand`（巧手）、`bio_stabilizer_serum` 与 11 个生物器官原型（`infection_core`、`calcified_core`、`flesh_core`、`bone_claw`、`hook_scythe`、`venom_gland`、`biomass_cannon`、`abyssal_maw`、`brood_pouch`、`fungal_sac`、`martyrs_proof`）。
 
-> 说明：首期 GUI 图集、GeckoLib 基础 3D 模型/动画、核心义肢/器官图标、剥离返还原生断肢图标（`native_*`）以及 Sprint A 机械入门阶 32 份 3D/图标资产均已全部交付并集成，对应需求文档已清理。后续 Sprint B/C 新增资产将按本模板补充。
+> 说明：首期 GUI 图集、GeckoLib 基础 3D 模型/动画（含 `mech_interface_socket`）、核心义肢/器官图标、剥离返还原生断肢图标（`native_*`）以及 Sprint A 机械入门阶 32 份 3D/图标资产均已全部交付并集成。后续批次新增资产将按本模板持续补充。
 
 ## 2. 单份外包文档必填模板
 

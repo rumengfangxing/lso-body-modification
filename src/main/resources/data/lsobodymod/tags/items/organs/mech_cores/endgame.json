@@ -1,4 +1,7 @@
 {
   "replace": false,
-  "values": []
+  "values": [
+    "lsobodymod:electric_drive_core",
+    "lsobodymod:soul_electric_sub_core"
+  ]
 }

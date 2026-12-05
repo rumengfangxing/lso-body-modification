@@ -3,6 +3,9 @@
   "values": [
     "lsobodymod:test_bio_organ",
     "lsobodymod:test_mech_organ",
-    "lsobodymod:mech_eye_visor"
+    "lsobodymod:mech_eye_visor",
+    "lsobodymod:tactical_scanner_visor",
+    "lsobodymod:venom_gland",
+    "lsobodymod:martyrs_proof"
   ]
 }

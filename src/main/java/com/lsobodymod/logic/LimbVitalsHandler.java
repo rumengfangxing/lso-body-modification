@@ -2,6 +2,7 @@ package com.lsobodymod.logic;
 
 import com.lsobodymod.LSOBodyMod;
 import com.lsobodymod.api.IBodyModificationCapability;
+import com.lsobodymod.api.IScaledMechProsthetic;
 import com.lsobodymod.api.InterfaceSlot;
 import com.lsobodymod.api.LimbState;
 import com.lsobodymod.api.LimbTrackType;
@@ -92,6 +93,7 @@ public final class LimbVitalsHandler {
 
         boolean dirty = false;
         boolean triggerBioRejectionDamage = false;
+        float tremorThreshold = BioOrganHandler.getRejectionTremorThreshold(cap);
 
         if (player instanceof ServerPlayer serverPlayer) {
             PowerAndCoreLogic.tickMechCore(serverPlayer, cap);
@@ -117,7 +119,7 @@ public final class LimbVitalsHandler {
                 }
             } else if (track == LimbTrackType.BIO_PROSTHETIC) {
                 float stability = limb.getStability();
-                if (stability < 40.0f) {
+                if (stability < tremorThreshold) {
                     player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, RESTLESS_PENALTY_TICKS, 0, false, false, true));
                     player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, RESTLESS_PENALTY_TICKS, 0, false, false, true));
                 }
@@ -138,7 +140,7 @@ public final class LimbVitalsHandler {
             boolean isBioOrgan = mount.getOrganStack().is(ModTags.Items.ORGANS_BIO);
             if (isBioOrgan) {
                 float localStability = mount.getLocalStability();
-                if (localStability < 40.0f) {
+                if (localStability < tremorThreshold) {
                     player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, RESTLESS_PENALTY_TICKS, 0, false, false, true));
                     player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, RESTLESS_PENALTY_TICKS, 0, false, false, true));
                 }
@@ -178,6 +180,7 @@ public final class LimbVitalsHandler {
         }
         boolean dirty = false;
         float mechCoreEff = PowerAndCoreLogic.getMechCoreEfficiency(cap);
+        float rStress = PowerAndCoreLogic.getSurplusStressFactor(player, cap);
         double totalArmor = 0.0;
         double totalAttackSpeed = 0.0;
 
@@ -187,33 +190,53 @@ public final class LimbVitalsHandler {
                 continue;
             }
             ItemStack stack = limb.getProstheticStack();
-            if (!(stack.getItem() instanceof CraftedProstheticItem)) {
-                continue;
-            }
-            CraftedProstheticMaterialManager.MaterialSpec mat =
-                    CraftedProstheticMaterialManager.get(CraftedProstheticItem.getMaterialId(stack));
-            if (mat == null) {
-                continue;
-            }
-
-            float targetMax = GrowthFormulaHelper.computeMaxDurability(
-                    mat.baseDurability(), mat.kMod(), mat.kHp(), cap, player);
-            float oldMax = limb.getMaxStructuralDurability();
-            if (oldMax > 0.0f && Math.abs(targetMax - oldMax) > 0.05f) {
-                float ratio = Math.max(0.0f, Math.min(1.0f, limb.getStructuralDurability() / oldMax));
-                limb.setMaxStructuralDurability(targetMax);
-                limb.setStructuralDurability(targetMax * ratio);
-                dirty = true;
-            }
-
-            if (limb.getStructuralDurability() > 0.0f) {
-                float armor = mat.baseArmor() + mat.armorPerCoreEff() * mechCoreEff;
-                float atkSpeed = mat.attackSpeedBonus();
-                if (Float.isFinite(armor)) {
-                    totalArmor += armor;
+            if (stack.getItem() instanceof CraftedProstheticItem) {
+                CraftedProstheticMaterialManager.MaterialSpec mat =
+                        CraftedProstheticMaterialManager.get(CraftedProstheticItem.getMaterialId(stack));
+                if (mat == null) {
+                    continue;
                 }
-                if (Float.isFinite(atkSpeed)) {
-                    totalAttackSpeed += atkSpeed;
+
+                float targetMax = GrowthFormulaHelper.computeMaxDurability(
+                        mat.baseDurability(), mat.kMod(), mat.kHp(), cap, player);
+                float oldMax = limb.getMaxStructuralDurability();
+                if (oldMax > 0.0f && Math.abs(targetMax - oldMax) > 0.05f) {
+                    float ratio = Math.max(0.0f, Math.min(1.0f, limb.getStructuralDurability() / oldMax));
+                    limb.setMaxStructuralDurability(targetMax);
+                    limb.setStructuralDurability(targetMax * ratio);
+                    dirty = true;
+                }
+
+                if (limb.getStructuralDurability() > 0.0f) {
+                    float armor = mat.baseArmor() + mat.armorPerCoreEff() * mechCoreEff;
+                    float atkSpeed = mat.attackSpeedBonus();
+                    if (Float.isFinite(armor)) {
+                        totalArmor += armor;
+                    }
+                    if (Float.isFinite(atkSpeed)) {
+                        totalAttackSpeed += atkSpeed;
+                    }
+                }
+            } else if (stack.getItem() instanceof IScaledMechProsthetic scaled) {
+                float targetMax = GrowthFormulaHelper.computeMaxDurability(
+                        scaled.getBaseDurability(stack), scaled.getKMod(stack), scaled.getKHp(stack), cap, player);
+                float oldMax = limb.getMaxStructuralDurability();
+                if (oldMax > 0.0f && Math.abs(targetMax - oldMax) > 0.05f) {
+                    float ratio = Math.max(0.0f, Math.min(1.0f, limb.getStructuralDurability() / oldMax));
+                    limb.setMaxStructuralDurability(targetMax);
+                    limb.setStructuralDurability(targetMax * ratio);
+                    dirty = true;
+                }
+
+                if (limb.getStructuralDurability() > 0.0f) {
+                    float armor = scaled.getArmorBonus(stack, mechCoreEff, rStress);
+                    float atkSpeed = scaled.getAttackSpeedBonus(stack, mechCoreEff, rStress);
+                    if (Float.isFinite(armor)) {
+                        totalArmor += armor;
+                    }
+                    if (Float.isFinite(atkSpeed)) {
+                        totalAttackSpeed += atkSpeed;
+                    }
                 }
             }
         }
@@ -312,6 +335,17 @@ public final class LimbVitalsHandler {
 
         float remainingDamage = damage;
 
+        // Pneumatic Core gas protection layer also cushions non-mech body parts dynamically.
+        if (PowerAndCoreLogic.hasActivePneumaticCore(cap) && cap.getAirBuffer() > 0.0f && remainingDamage > 0.0f) {
+            float gMod = GrowthFormulaHelper.getModDepthFactor(cap);
+            float shieldRatio = Math.min(0.75f, 0.40f + 0.35f * gMod);
+            float absorbedAir = PowerAndCoreLogic.consumeAirShield(cap, remainingDamage * shieldRatio);
+            remainingDamage = Math.max(0.0f, remainingDamage - absorbedAir);
+            if (remainingDamage <= 0.0f) {
+                return 0.0f;
+            }
+        }
+
         // ★ Star-mark vanilla Absorption priority (when LSO's absorptionEffectOverride is disabled).
         if (cap.isStarMarked(part) && !Config.Baked.absorptionEffectOverride) {
             float absorption = player.getAbsorptionAmount();
@@ -332,6 +366,7 @@ public final class LimbVitalsHandler {
             if (healthBefore > 0.0f && healthBefore - remainingDamage <= 0.0f) {
                 drain += BIO_ZERO_HP_STABILITY_PENALTY;
             }
+            drain *= BioOrganHandler.getStabilityDrainMultiplier(cap, null);
             limb.setStability(limb.getStability() - drain);
             cap.markDirty();
         }
@@ -350,7 +385,8 @@ public final class LimbVitalsHandler {
                 if (iface.getBodyPart() == part) {
                     OrganMountState mount = cap.getOrganMount(iface);
                     if (mount.hasOrgan() && mount.getOrganStack().is(ModTags.Items.ORGANS_BIO)) {
-                        mount.setLocalStability(mount.getLocalStability() - drain);
+                        float organDrain = drain * BioOrganHandler.getStabilityDrainMultiplier(cap, mount);
+                        mount.setLocalStability(mount.getLocalStability() - organDrain);
                         changed = true;
                     }
                 }

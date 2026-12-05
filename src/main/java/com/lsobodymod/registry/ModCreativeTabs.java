@@ -1,6 +1,7 @@
 package com.lsobodymod.registry;
 
 import com.lsobodymod.LSOBodyMod;
+import com.lsobodymod.item.BioOrganItem;
 import com.lsobodymod.item.CraftedProstheticItem;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -43,6 +44,10 @@ public final class ModCreativeTabs {
                                     CraftedProstheticItem.setMaterialId(variant, matId);
                                     output.accept(variant);
                                 }
+                            } else if (item instanceof BioOrganItem) {
+                                ItemStack purified = new ItemStack(item);
+                                BioOrganItem.setPurified(purified, true);
+                                output.accept(purified);
                             } else {
                                 output.accept(item);
                             }

@@ -1,0 +1,115 @@
+{
+  "items": {
+    "lsobodymod:bionic_interface_node": {
+      "offset": [0.0, 0.0, 0.0],
+      "scale": [0.9, 0.9, 0.9]
+    },
+    "lsobodymod:bio_prosthetic_arm": {
+      "offset": [0.0, -0.125, 0.0]
+    },
+    "lsobodymod:bio_prosthetic_hand": {
+      "offset": [0.0, -0.5, 0.0]
+    },
+    "lsobodymod:alien_claw_hand": {
+      "offset": [0.0, -0.5, 0.0]
+    },
+    "lsobodymod:bio_prosthetic_leg": {
+      "offset": [0.0, 0.0, 0.0]
+    },
+    "lsobodymod:bio_prosthetic_foot": {
+      "offset": [0.0, -0.375, 0.0]
+    },
+    "lsobodymod:infection_core": {
+      "offset": [0.0, -0.25, 0.15],
+      "overrides": {
+        "CHEST": { "offset": [0.0, -0.25, 0.15], "scale": [1.0, 1.0, 1.0] },
+        "LEFT_ABDOMEN": { "offset": [0.02, -0.25, 0.15], "scale": [0.72, 0.72, 0.72] },
+        "RIGHT_ABDOMEN": { "offset": [-0.02, -0.25, 0.15], "scale": [0.72, 0.72, 0.72], "mirror": true }
+      }
+    },
+    "lsobodymod:calcified_core": {
+      "offset": [0.0, -0.25, 0.15],
+      "overrides": {
+        "CHEST": { "offset": [0.0, -0.25, 0.15], "scale": [1.0, 1.0, 1.0] },
+        "LEFT_ABDOMEN": { "offset": [0.02, -0.25, 0.15], "scale": [0.72, 0.72, 0.72] },
+        "RIGHT_ABDOMEN": { "offset": [-0.02, -0.25, 0.15], "scale": [0.72, 0.72, 0.72], "mirror": true }
+      }
+    },
+    "lsobodymod:flesh_core": {
+      "offset": [0.0, -0.25, 0.15],
+      "overrides": {
+        "CHEST": { "offset": [0.0, -0.25, 0.15], "scale": [1.0, 1.0, 1.0] },
+        "LEFT_ABDOMEN": { "offset": [0.02, -0.25, 0.15], "scale": [0.72, 0.72, 0.72] },
+        "RIGHT_ABDOMEN": { "offset": [-0.02, -0.25, 0.15], "scale": [0.72, 0.72, 0.72], "mirror": true }
+      }
+    },
+    "lsobodymod:bone_claw": {
+      "offset": [0.0, 0.0, 0.0],
+      "overrides": {
+        "LEFT_FOREARM": { "offset": [0.0, 0.0, 0.0] },
+        "RIGHT_FOREARM": { "offset": [0.0, 0.0, 0.0], "mirror": true },
+        "LEFT_SHOULDER": { "offset": [0.0, 0.0, 0.0], "scale": [0.95, 0.95, 0.95] },
+        "RIGHT_SHOULDER": { "offset": [0.0, 0.0, 0.0], "scale": [0.95, 0.95, 0.95], "mirror": true }
+      }
+    },
+    "lsobodymod:hook_scythe": {
+      "offset": [0.0, 0.0, 0.0],
+      "overrides": {
+        "LEFT_FOREARM": { "offset": [0.0, 0.0, 0.0] },
+        "RIGHT_FOREARM": { "offset": [0.0, 0.0, 0.0], "mirror": true },
+        "BACK": { "offset": [0.0, -0.375, -0.18], "scale": [1.05, 1.05, 1.05] }
+      }
+    },
+    "lsobodymod:venom_gland": {
+      "offset": [0.0, 0.0, 0.0],
+      "overrides": {
+        "LEFT_FOREARM": { "offset": [0.0, 0.0, 0.0] },
+        "RIGHT_FOREARM": { "offset": [0.0, 0.0, 0.0], "mirror": true },
+        "EYE": { "offset": [0.0, 0.375, 0.25], "scale": [0.75, 0.75, 0.75] },
+        "LEFT_ABDOMEN": { "offset": [0.02, -0.25, 0.15], "scale": [0.8, 0.8, 0.8] },
+        "RIGHT_ABDOMEN": { "offset": [-0.02, -0.25, 0.15], "scale": [0.8, 0.8, 0.8], "mirror": true }
+      }
+    },
+    "lsobodymod:biomass_cannon": {
+      "offset": [0.0, 0.0, 0.0],
+      "overrides": {
+        "LEFT_SHOULDER": { "offset": [0.0, 0.0, 0.0] },
+        "RIGHT_SHOULDER": { "offset": [0.0, 0.0, 0.0], "mirror": true },
+        "LEFT_FOREARM": { "offset": [0.0, 0.0, 0.0], "scale": [0.85, 0.85, 0.85] },
+        "RIGHT_FOREARM": { "offset": [0.0, 0.0, 0.0], "scale": [0.85, 0.85, 0.85], "mirror": true }
+      }
+    },
+    "lsobodymod:abyssal_maw": {
+      "offset": [0.0, -0.25, 0.15],
+      "overrides": {
+        "CHEST": { "offset": [0.0, -0.25, 0.15], "scale": [1.0, 1.0, 1.0] },
+        "LEFT_ABDOMEN": { "offset": [0.02, -0.25, 0.15], "scale": [0.78, 0.78, 0.78] },
+        "RIGHT_ABDOMEN": { "offset": [-0.02, -0.25, 0.15], "scale": [0.78, 0.78, 0.78], "mirror": true }
+      }
+    },
+    "lsobodymod:brood_pouch": {
+      "offset": [0.0, -0.25, 0.15],
+      "overrides": {
+        "LEFT_ABDOMEN": { "offset": [0.02, -0.25, 0.15], "scale": [0.85, 0.85, 0.85] },
+        "RIGHT_ABDOMEN": { "offset": [-0.02, -0.25, 0.15], "scale": [0.85, 0.85, 0.85], "mirror": true },
+        "BACK": { "offset": [0.0, -0.375, -0.18], "scale": [1.0, 1.0, 1.0] }
+      }
+    },
+    "lsobodymod:fungal_sac": {
+      "offset": [0.0, -0.375, -0.18],
+      "overrides": {
+        "BACK": { "offset": [0.0, -0.375, -0.18], "scale": [1.0, 1.0, 1.0] },
+        "LEFT_ABDOMEN": { "offset": [0.02, -0.25, 0.15], "scale": [0.8, 0.8, 0.8] },
+        "RIGHT_ABDOMEN": { "offset": [-0.02, -0.25, 0.15], "scale": [0.8, 0.8, 0.8], "mirror": true }
+      }
+    },
+    "lsobodymod:martyrs_proof": {
+      "offset": [0.0, -0.25, 0.15],
+      "overrides": {
+        "CHEST": { "offset": [0.0, -0.25, 0.15], "scale": [1.0, 1.0, 1.0] },
+        "EYE": { "offset": [0.0, 0.375, 0.25], "scale": [0.8, 0.8, 0.8] },
+        "EAR": { "offset": [0.0, 0.375, 0.0], "scale": [0.75, 0.75, 0.75] }
+      }
+    }
+  }
+}

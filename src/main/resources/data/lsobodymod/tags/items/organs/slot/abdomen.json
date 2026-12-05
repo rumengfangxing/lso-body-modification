@@ -2,6 +2,18 @@
   "replace": false,
   "values": [
     "lsobodymod:test_bio_organ",
-    "lsobodymod:test_mech_organ"
+    "lsobodymod:test_mech_organ",
+    "lsobodymod:side_furnace_core",
+    "lsobodymod:copper_fluid_sac",
+    "lsobodymod:slag_spitter_sac",
+    "lsobodymod:soul_electric_sub_core",
+    "lsobodymod:soul_overload_capacitor",
+    "lsobodymod:infection_core",
+    "lsobodymod:calcified_core",
+    "lsobodymod:flesh_core",
+    "lsobodymod:venom_gland",
+    "lsobodymod:abyssal_maw",
+    "lsobodymod:brood_pouch",
+    "lsobodymod:fungal_sac"
   ]
 }

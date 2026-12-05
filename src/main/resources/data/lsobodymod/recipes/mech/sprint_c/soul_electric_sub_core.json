@@ -1,0 +1,37 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ELE",
+    "CTC",
+    "SRS"
+  ],
+  "key": {
+    "E": {
+      "item": "goety:ectoplasm"
+    },
+    "L": {
+      "item": "minecraft:lightning_rod"
+    },
+    "C": {
+      "item": "goety:cursed_ingot"
+    },
+    "T": {
+      "item": "goety:totem_of_souls"
+    },
+    "S": {
+      "item": "goety:soul_emerald"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    }
+  },
+  "result": {
+    "item": "lsobodymod:soul_electric_sub_core"
+  },
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "goety"
+    }
+  ]
+}

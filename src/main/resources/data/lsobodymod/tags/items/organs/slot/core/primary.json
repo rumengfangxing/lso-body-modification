@@ -3,6 +3,12 @@
   "values": [
     "lsobodymod:test_bio_organ",
     "lsobodymod:test_mech_organ",
-    "lsobodymod:mech_puppet_core"
+    "lsobodymod:mech_puppet_core",
+    "lsobodymod:furnace_core",
+    "lsobodymod:pneumatic_core",
+    "lsobodymod:electric_drive_core",
+    "lsobodymod:infection_core",
+    "lsobodymod:calcified_core",
+    "lsobodymod:flesh_core"
   ]
 }

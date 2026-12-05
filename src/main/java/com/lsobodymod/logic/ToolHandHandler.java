@@ -2,6 +2,7 @@ package com.lsobodymod.logic;
 
 import com.lsobodymod.LSOBodyMod;
 import com.lsobodymod.api.IBodyModificationCapability;
+import com.lsobodymod.api.ProstheticSlot;
 import com.lsobodymod.capability.BodyModificationProvider;
 import com.lsobodymod.compat.create.CreateIntegrationBridge;
 import com.lsobodymod.item.BoundAlienHandItem;
@@ -53,9 +54,9 @@ public final class ToolHandHandler {
     }
 
     /**
-     * Returns true when {@code player} has {@code mech_tool_hand} bound in offhand and SU &gt; 0.
+     * Returns true when {@code player} has {@code overclocked_tool_hand} bound in offhand with sufficient FE.
      */
-    public static boolean isToolHandActive(Player player) {
+    public static boolean isOverclockedToolHandActive(Player player) {
         if (player == null) {
             return false;
         }
@@ -63,10 +64,31 @@ public final class ToolHandHandler {
         if (!BoundAlienHandItem.isBoundAlienHand(offhand)) {
             return false;
         }
-        CompoundTag tag = offhand.getTag();
-        String sourceItem = tag != null ? tag.getString(BoundAlienHandItem.TAG_SOURCE_ITEM) : "";
-        ResourceLocation toolHandId = ForgeRegistries.ITEMS.getKey(ModItems.MECH_TOOL_HAND.get());
-        if (toolHandId == null || !toolHandId.toString().equals(sourceItem)) {
+        Item src = BoundAlienHandItem.resolveSourceItem(offhand);
+        if (src != ModItems.OVERCLOCKED_TOOL_HAND.get()) {
+            return false;
+        }
+        IBodyModificationCapability cap = BodyModificationProvider.get(player).resolve().orElse(null);
+        return cap != null && cap.getFeBuffer() >= 4;
+    }
+
+    /**
+     * Returns true when {@code player} has {@code mech_tool_hand} (SU &gt; 0) or
+     * {@code overclocked_tool_hand} (FE &ge; 4) bound in offhand.
+     */
+    public static boolean isToolHandActive(Player player) {
+        if (player == null) {
+            return false;
+        }
+        if (isOverclockedToolHandActive(player)) {
+            return true;
+        }
+        ItemStack offhand = player.getOffhandItem();
+        if (!BoundAlienHandItem.isBoundAlienHand(offhand)) {
+            return false;
+        }
+        Item src = BoundAlienHandItem.resolveSourceItem(offhand);
+        if (src != ModItems.MECH_TOOL_HAND.get()) {
             return false;
         }
         IBodyModificationCapability cap = BodyModificationProvider.get(player).resolve().orElse(null);
@@ -83,10 +105,15 @@ public final class ToolHandHandler {
         if (!isToolHandActive(player)) {
             return;
         }
+        boolean overclocked = isOverclockedToolHandActive(player);
         IBodyModificationCapability cap = BodyModificationProvider.get(player).resolve().orElse(null);
         float rStress = cap != null ? PowerAndCoreLogic.getSurplusStressFactor(player, cap) : 0.0f;
-        float multiplier = 2.0f + 4.0f * rStress;
-        float minSpeed = 6.0f + 8.0f * rStress;
+        ProstheticSlot toolHandSlot = player.getMainArm().getOpposite() == net.minecraft.world.entity.HumanoidArm.LEFT
+                ? ProstheticSlot.LEFT_HAND
+                : ProstheticSlot.RIGHT_HAND;
+        float conduction = cap != null ? PowerAndCoreLogic.getArmConductionMultiplier(cap, toolHandSlot) : 1.0f;
+        float multiplier = (overclocked ? (4.5f + 8.0f * rStress) : (2.0f + 4.0f * rStress)) * Math.max(0.5f, conduction);
+        float minSpeed = (overclocked ? (14.0f + 16.0f * rStress) : (6.0f + 8.0f * rStress)) * Math.max(0.5f, conduction);
         event.setNewSpeed(Math.max(event.getNewSpeed() * multiplier, minSpeed));
 
         if (player instanceof ServerPlayer serverPlayer && cap != null) {
@@ -126,19 +153,30 @@ public final class ToolHandHandler {
         if (!(player.level() instanceof ServerLevel serverLevel)) {
             return;
         }
-        if (!event.getState().is(BlockTags.LOGS) || !isToolHandActive(player)) {
+        if (!isToolHandActive(player)) {
+            return;
+        }
+        boolean overclocked = isOverclockedToolHandActive(player);
+        if (overclocked) {
+            BodyModificationProvider.get(player).ifPresent(cap -> {
+                if (cap.getFeBuffer() >= 3) {
+                    cap.setFeBuffer(cap.getFeBuffer() - 3);
+                }
+            });
+        }
+        if (!event.getState().is(BlockTags.LOGS)) {
             return;
         }
 
         FELLING_IN_PROGRESS.set(true);
         try {
-            fellConnectedLogs(serverLevel, event.getPos(), player);
+            fellConnectedLogs(serverLevel, event.getPos(), player, overclocked ? MAX_TREE_LOGS * 2 : MAX_TREE_LOGS);
         } finally {
             FELLING_IN_PROGRESS.set(false);
         }
     }
 
-    private static void fellConnectedLogs(ServerLevel level, BlockPos origin, Player player) {
+    private static void fellConnectedLogs(ServerLevel level, BlockPos origin, Player player, int maxLogs) {
         Queue<BlockPos> queue = new ArrayDeque<>();
         Set<BlockPos> visited = new HashSet<>();
         List<BlockPos> candidates = new ArrayList<>();
@@ -147,7 +185,7 @@ public final class ToolHandHandler {
         boolean hasNaturalLeaf = hasAdjacentNaturalLeaf(level, origin);
         enqueueNeighborLogs(level, origin, origin, queue, visited);
 
-        while (!queue.isEmpty() && candidates.size() < MAX_TREE_LOGS) {
+        while (!queue.isEmpty() && candidates.size() < maxLogs) {
             BlockPos pos = queue.poll();
             BlockState state = level.getBlockState(pos);
             if (!state.is(BlockTags.LOGS)) {
@@ -247,20 +285,38 @@ public final class ToolHandHandler {
 
         IBodyModificationCapability cap = BodyModificationProvider.get(player).resolve().orElse(null);
         int recipeIndex = cap != null ? cap.getToolHandRecipeIndex() : 0;
-        List<ItemStack> results = CreateIntegrationBridge.processSingleSlotResults(mainStack, player.level(), recipeIndex);
-        if (results.isEmpty()) {
+        boolean overclocked = isOverclockedToolHandActive(player);
+        int batchCount = (overclocked && player.isShiftKeyDown()) ? Math.min(8, mainStack.getCount()) : 1;
+        int processed = 0;
+
+        for (int i = 0; i < batchCount; i++) {
+            if (mainStack.isEmpty()) {
+                break;
+            }
+            if (overclocked && cap != null && cap.getFeBuffer() < 4) {
+                break;
+            }
+            List<ItemStack> results = CreateIntegrationBridge.processSingleSlotResults(mainStack, player.level(), recipeIndex);
+            if (results.isEmpty()) {
+                break;
+            }
+            if (!player.getAbilities().instabuild) {
+                mainStack.shrink(1);
+            }
+            if (overclocked && cap != null) {
+                cap.setFeBuffer(cap.getFeBuffer() - 4);
+            }
+            for (ItemStack out : results) {
+                if (!out.isEmpty()) {
+                    player.getInventory().placeItemBackInInventory(out);
+                }
+            }
+            processed++;
+        }
+        if (processed <= 0) {
             return;
         }
-
-        if (!player.getAbilities().instabuild) {
-            mainStack.shrink(1);
-        }
-        for (ItemStack out : results) {
-            if (!out.isEmpty()) {
-                player.getInventory().placeItemBackInInventory(out);
-            }
-        }
-        player.getCooldowns().addCooldown(targetItem, 4);
+        player.getCooldowns().addCooldown(targetItem, overclocked ? 1 : 4);
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.GRINDSTONE_USE, SoundSource.PLAYERS, 0.5f, 1.15f);
         if (cap != null) {

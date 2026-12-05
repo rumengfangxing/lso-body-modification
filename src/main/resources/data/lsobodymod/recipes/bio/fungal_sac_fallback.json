@@ -1,0 +1,31 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CWC",
+    "WSW",
+    "CWC"
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:crimson_fungus"
+    },
+    "W": {
+      "item": "minecraft:warped_fungus"
+    },
+    "S": {
+      "item": "minecraft:spore_blossom"
+    }
+  },
+  "result": {
+    "item": "lsobodymod:fungal_sac"
+  },
+  "conditions": [
+    {
+      "type": "forge:not",
+      "value": {
+        "type": "forge:mod_loaded",
+        "modid": "biomancy"
+      }
+    }
+  ]
+}

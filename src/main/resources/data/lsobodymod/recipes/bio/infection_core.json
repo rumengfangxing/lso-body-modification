@@ -1,0 +1,32 @@
+{
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "biomancy"
+    }
+  ],
+  "type": "biomancy:bio_forging",
+  "bio_forge_tab": "biomancy:misc",
+  "ingredients": [
+    {
+      "item": "biomancy:living_flesh",
+      "count": 6
+    },
+    {
+      "item": "biomancy:volatile_gland",
+      "count": 2
+    },
+    {
+      "item": "biomancy:bile",
+      "count": 4
+    },
+    {
+      "item": "biomancy:mob_marrow",
+      "count": 4
+    }
+  ],
+  "nutrientsCost": 5,
+  "result": {
+    "item": "lsobodymod:infection_core"
+  }
+}

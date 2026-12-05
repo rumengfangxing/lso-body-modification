@@ -8,10 +8,13 @@
     "BodyDamageUtilInternalMixin",
     "AbstractContainerMenuHandMixin",
     "ServerGamePacketListenerHandMixin",
-    "PlayerPoseMixin"
+    "PlayerPoseMixin",
+    "CreateBeltImmunityMixin"
   ],
   "client": [
-    "BodyHealthScreenMixin"
+    "BodyHealthScreenMixin",
+    "MinecraftOutlineMixin",
+    "EntityOutlineColorMixin"
   ],
   "injectors": {
     "defaultRequire": 1

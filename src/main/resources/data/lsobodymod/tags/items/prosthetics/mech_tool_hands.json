@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "lsobodymod:mech_tool_hand"
+    "lsobodymod:mech_tool_hand",
+    "lsobodymod:overclocked_tool_hand"
   ]
 }

@@ -2,6 +2,11 @@
   "replace": false,
   "values": [
     "lsobodymod:test_bio_prosthetic",
-    "lsobodymod:test_alien_hand"
+    "lsobodymod:test_alien_hand",
+    "lsobodymod:bio_prosthetic_arm",
+    "lsobodymod:bio_prosthetic_hand",
+    "lsobodymod:bio_prosthetic_leg",
+    "lsobodymod:bio_prosthetic_foot",
+    "lsobodymod:alien_claw_hand"
   ]
 }
