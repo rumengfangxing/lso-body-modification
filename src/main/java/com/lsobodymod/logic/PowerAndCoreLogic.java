@@ -16,6 +16,7 @@ import com.lsobodymod.item.CraftedProstheticItem;
 import com.lsobodymod.item.ElectricCoreItem;
 import com.lsobodymod.item.FurnaceCoreItem;
 import com.lsobodymod.item.PneumaticCoreItem;
+import com.lsobodymod.menu.PlayerLimbsMenu;
 import com.lsobodymod.registry.ModItems;
 import com.lsobodymod.registry.ModTags;
 import net.minecraft.core.BlockPos;
@@ -695,13 +696,12 @@ public final class PowerAndCoreLogic {
             tag.putFloat(TAG_INTERFACE_DURABILITY, next);
             return false;
         }
-        // Interface snapped under overload: pop organ to player and destroy interface.
+        // Interface snapped under overload: pop organ to player with full energy/FE/fluid settlement.
         if (mount.hasOrgan()) {
-            ItemStack popped = mount.getOrganStack().copy();
-            if (popped.is(ModItems.COPPER_FLUID_SAC.get())) {
-                FluidSacHandler.onRemoveFluidSac(cap, popped);
+            ItemStack popped = PlayerLimbsMenu.extractMountedOrganForReturn(cap, mount);
+            if (!popped.isEmpty()) {
+                player.getInventory().placeItemBackInInventory(popped);
             }
-            player.getInventory().placeItemBackInInventory(popped);
         }
         mount.clear();
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(),

@@ -7,6 +7,7 @@ import com.lsobodymod.api.ProstheticSlot;
 import com.lsobodymod.capability.BodyModificationProvider;
 import com.lsobodymod.logic.GrowthFormulaHelper;
 import com.lsobodymod.logic.PowerAndCoreLogic;
+import com.lsobodymod.logic.UpperLimbWeaponHandler;
 import com.lsobodymod.menu.PlayerLimbsMenu;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
@@ -18,9 +19,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -33,7 +31,6 @@ import net.minecraftforge.event.entity.living.LivingHurtEvent;
 
 import javax.annotation.Nullable;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * Heavy alien hand weapon ({@code HAND} 异形手):
@@ -43,7 +40,6 @@ import java.util.UUID;
  * </ul>
  */
 public class PileBunkerFistItem extends Item implements IScaledMechProsthetic, IAlienHandWeapon {
-    private static final UUID ARMOR_SHRED_UUID = UUID.fromString("c3d4e5f6-3333-4000-8000-000000000001");
     private static final int MAX_USE_DURATION = 72000;
 
     public PileBunkerFistItem(Properties properties) {
@@ -226,16 +222,7 @@ public class PileBunkerFistItem extends Item implements IScaledMechProsthetic, I
     }
 
     private static void applyArmorShred(LivingEntity target, double delta) {
-        AttributeInstance armor = target.getAttribute(Attributes.ARMOR);
-        if (armor == null) {
-            return;
-        }
-        if (armor.getModifier(ARMOR_SHRED_UUID) != null) {
-            armor.removeModifier(ARMOR_SHRED_UUID);
-        }
-        armor.addTransientModifier(new AttributeModifier(
-                ARMOR_SHRED_UUID, "lsobodymod.pile_bunker_armor_shred", delta, AttributeModifier.Operation.ADDITION
-        ));
+        UpperLimbWeaponHandler.applyTimedArmorShred(target, delta, 100L);
     }
 
     @Override

@@ -24,6 +24,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -32,7 +34,9 @@ import sfiomn.legendarysurvivaloverhaul.api.bodydamage.IBodyDamageCapability;
 import sfiomn.legendarysurvivaloverhaul.config.Config;
 import sfiomn.legendarysurvivaloverhaul.util.CapabilityUtil;
 
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Dual-track limb vitals handler:
@@ -55,8 +59,32 @@ public final class LimbVitalsHandler {
     private static final UUID CRAFTED_ATTACK_SPEED_UUID = UUID.fromString("a1b2c3d4-1111-4000-8000-000000000002");
 
     private static final ThreadLocal<Boolean> EXEMPT_COMBAT_LOCK = ThreadLocal.withInitial(() -> false);
+    private static final Map<UUID, AbsorptionSnapshot> PRE_HURT_ABSORPTION = new ConcurrentHashMap<>();
+
+    private record AbsorptionSnapshot(long gameTime, float amount) {
+    }
 
     private LimbVitalsHandler() {
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onLivingHurtCaptureAbsorption(LivingHurtEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || event.getAmount() <= 0.0f) {
+            return;
+        }
+        float abs = player.getAbsorptionAmount();
+        if (Float.isFinite(abs) && abs > 0.0f) {
+            PRE_HURT_ABSORPTION.put(player.getUUID(), new AbsorptionSnapshot(player.level().getGameTime(), abs));
+        } else {
+            PRE_HURT_ABSORPTION.remove(player.getUUID());
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() != null) {
+            PRE_HURT_ABSORPTION.remove(event.getEntity().getUUID());
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)
@@ -351,9 +379,21 @@ public final class LimbVitalsHandler {
             float absorption = player.getAbsorptionAmount();
             if (Float.isFinite(absorption) && absorption > 0.0f) {
                 float absorbed = Math.min(absorption, remainingDamage);
+                player.setAbsorptionAmount(Math.max(0.0f, absorption - absorbed));
                 remainingDamage -= absorbed;
                 if (remainingDamage <= 0.0f) {
                     return 0.0f;
+                }
+            } else {
+                // Vanilla Player#actuallyHurt consumes Absorption before LivingDamageEvent fires LSO hurtBodyPart.
+                // Credit the just-consumed absorption delta on the same tick once so ★ parts still receive protection.
+                AbsorptionSnapshot snap = PRE_HURT_ABSORPTION.remove(player.getUUID());
+                if (snap != null && snap.gameTime() == player.level().getGameTime() && snap.amount() > 0.0f) {
+                    float absorbed = Math.min(snap.amount(), remainingDamage);
+                    remainingDamage -= absorbed;
+                    if (remainingDamage <= 0.0f) {
+                        return 0.0f;
+                    }
                 }
             }
         }

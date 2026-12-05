@@ -53,8 +53,8 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 @Mod.EventBusSubscriber(modid = LSOBodyMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class SprintCEndgameHandler {
-    private static final UUID EXO_LEG_SPEED_UUID = UUID.fromString("e5f6a7b8-5555-4000-8000-000000000001");
-    private static final UUID EXO_LEG_STEP_UUID = UUID.fromString("e5f6a7b8-5555-4000-8000-000000000002");
+    private static final UUID EXO_LEG_SPEED_UUID = UUID.fromString("f6a7b8c9-6666-4000-8000-000000000001");
+    private static final UUID EXO_LEG_STEP_UUID = UUID.fromString("f6a7b8c9-6666-4000-8000-000000000002");
 
     private static final long TESLA_SHOCK_COOLDOWN_TICKS = 20L;
     private static final Map<UUID, Long> LAST_TESLA_SHOCK_TICK = new ConcurrentHashMap<>();

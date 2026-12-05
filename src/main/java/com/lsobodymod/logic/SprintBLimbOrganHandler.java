@@ -512,10 +512,10 @@ public final class SprintBLimbOrganHandler {
                 }
             }
 
-            // 2. Shoulder Rivet Gun (LEFT_SHOULDER / RIGHT_SHOULDER): auto-fire scorching rivets on attack
+            // 2. Shoulder Rivet Gun (LEFT_SHOULDER / RIGHT_SHOULDER): auto-fire scorching rivets on direct melee attack
             long now = level.getGameTime();
             Long lastRivet = LAST_RIVET_GUN_TICK.get(player.getUUID());
-            if (lastRivet == null || now - lastRivet >= RIVET_GUN_COOLDOWN_TICKS) {
+            if (isDirectMelee && (lastRivet == null || now - lastRivet >= RIVET_GUN_COOLDOWN_TICKS)) {
                 boolean firedRivet = false;
                 for (InterfaceSlot slot : new InterfaceSlot[]{InterfaceSlot.LEFT_SHOULDER, InterfaceSlot.RIGHT_SHOULDER}) {
                     OrganMountState mount = cap.getOrganMount(slot);
@@ -525,8 +525,11 @@ public final class SprintBLimbOrganHandler {
                     if (availSU < 256.0f) {
                         continue;
                     }
-                    boolean paid = PowerAndCoreLogic.consumePower(cap, slot.parentArmSlot(), 3.0f)
-                            || (availSU - upkeepSU >= 64.0f);
+                    boolean paid = PowerAndCoreLogic.consumePower(cap, slot.parentArmSlot(), 3.0f);
+                    if (!paid && cap.getAirBuffer() >= 3.0f) {
+                        cap.setAirBuffer(cap.getAirBuffer() - 3.0f);
+                        paid = true;
+                    }
                     if (!paid) {
                         continue;
                     }

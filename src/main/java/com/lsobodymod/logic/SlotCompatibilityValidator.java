@@ -232,8 +232,16 @@ public final class SlotCompatibilityValidator {
             return false;
         }
 
+        boolean isPairedSymmetricMech = isMechOrgan
+                && !organStack.is(ModTags.Items.ORGAN_CORE_PRIMARY)
+                && !organStack.is(ModTags.Items.ORGAN_CORE_SECONDARY)
+                && isPairedSlot(slot);
+
         for (InterfaceSlot otherSlot : InterfaceSlot.values()) {
             if (otherSlot == slot) {
+                continue;
+            }
+            if (isPairedSymmetricMech && isOppositePairedSlot(slot, otherSlot)) {
                 continue;
             }
             ItemStack existing = cap.getOrganMount(otherSlot).getOrganStack();
@@ -243,5 +251,20 @@ public final class SlotCompatibilityValidator {
         }
 
         return true;
+    }
+
+    private static boolean isPairedSlot(InterfaceSlot slot) {
+        return slot == InterfaceSlot.LEFT_SHOULDER || slot == InterfaceSlot.RIGHT_SHOULDER
+                || slot == InterfaceSlot.LEFT_FOREARM || slot == InterfaceSlot.RIGHT_FOREARM
+                || slot == InterfaceSlot.LEFT_ABDOMEN || slot == InterfaceSlot.RIGHT_ABDOMEN;
+    }
+
+    private static boolean isOppositePairedSlot(InterfaceSlot a, InterfaceSlot b) {
+        return (a == InterfaceSlot.LEFT_SHOULDER && b == InterfaceSlot.RIGHT_SHOULDER)
+                || (a == InterfaceSlot.RIGHT_SHOULDER && b == InterfaceSlot.LEFT_SHOULDER)
+                || (a == InterfaceSlot.LEFT_FOREARM && b == InterfaceSlot.RIGHT_FOREARM)
+                || (a == InterfaceSlot.RIGHT_FOREARM && b == InterfaceSlot.LEFT_FOREARM)
+                || (a == InterfaceSlot.LEFT_ABDOMEN && b == InterfaceSlot.RIGHT_ABDOMEN)
+                || (a == InterfaceSlot.RIGHT_ABDOMEN && b == InterfaceSlot.LEFT_ABDOMEN);
     }
 }

@@ -34,7 +34,10 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.fml.ModList;
 
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -77,6 +80,12 @@ public final class PlayerAnimBridge {
         }
     }
 
+    public static void pruneInactive(Collection<? extends net.minecraft.world.entity.player.Player> activePlayers) {
+        if (isLoaded()) {
+            ClientImpl.pruneInactive(activePlayers);
+        }
+    }
+
     public static boolean isFirstPersonPass() {
         return isLoaded() && ClientImpl.isFirstPersonPass();
     }
@@ -109,6 +118,19 @@ public final class PlayerAnimBridge {
 
         private static void clearCache() {
             LAST_PLAYED.clear();
+        }
+
+        private static void pruneInactive(Collection<? extends net.minecraft.world.entity.player.Player> activePlayers) {
+            if (LAST_PLAYED.isEmpty()) {
+                return;
+            }
+            Set<UUID> activeIds = new HashSet<>();
+            if (activePlayers != null) {
+                for (net.minecraft.world.entity.player.Player p : activePlayers) {
+                    activeIds.add(p.getUUID());
+                }
+            }
+            LAST_PLAYED.keySet().retainAll(activeIds);
         }
 
         private static boolean isFirstPersonPass() {
@@ -204,9 +226,6 @@ public final class PlayerAnimBridge {
             }
             if (cap.getToolHandAnimTicks() > 0) {
                 return cap.getToolHandAnimState();
-            }
-            if (!ToolHandHandler.isToolHandActive(player) && PowerAndCoreLogic.getAvailableSU(player, cap) <= 0.0f) {
-                return 0;
             }
             return 0;
         }

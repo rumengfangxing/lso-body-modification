@@ -7,6 +7,7 @@ import com.lsobodymod.api.LimbState;
 import com.lsobodymod.api.LimbTrackType;
 import com.lsobodymod.api.ProstheticSlot;
 import com.lsobodymod.capability.BodyModificationProvider;
+import com.lsobodymod.item.BoundAlienHandItem;
 import com.lsobodymod.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -20,6 +21,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
@@ -29,11 +31,13 @@ import net.minecraftforge.common.ForgeMod;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.ProjectileImpactEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 
 import java.util.List;
@@ -65,6 +69,8 @@ public final class UpperLimbWeaponHandler {
     private static final long ALIEN_MELEE_THROTTLE_TICKS = 6L;
     private static final Map<UUID, Long> LAST_ALIEN_MELEE_TICK = new ConcurrentHashMap<>();
     private static final ThreadLocal<Boolean> MELEE_DISPATCH_GUARD = ThreadLocal.withInitial(() -> false);
+    private static final UUID PILE_BUNKER_ARMOR_SHRED_UUID = UUID.fromString("c3d4e5f6-3333-4000-8000-000000000001");
+    private static final Map<UUID, Long> ARMOR_SHRED_EXPIRY = new ConcurrentHashMap<>();
 
     private UpperLimbWeaponHandler() {
     }
@@ -232,9 +238,27 @@ public final class UpperLimbWeaponHandler {
             return;
         }
 
+        ItemStack mainHand = player.getMainHandItem();
+        boolean mainIsBoundAlien = BoundAlienHandItem.isBoundAlienHand(mainHand);
+        if (ModList.get().isLoaded("bettercombat") && !mainIsBoundAlien) {
+            return;
+        }
+        ProstheticSlot preferredSlot = null;
+        if (mainIsBoundAlien && mainHand.hasTag() && mainHand.getTag() != null) {
+            String side = mainHand.getTag().getString(BoundAlienHandItem.TAG_SOURCE_SIDE);
+            if ("LEFT".equalsIgnoreCase(side)) {
+                preferredSlot = ProstheticSlot.LEFT_HAND;
+            } else if ("RIGHT".equalsIgnoreCase(side)) {
+                preferredSlot = ProstheticSlot.RIGHT_HAND;
+            }
+        }
+        ProstheticSlot[] candidateSlots = preferredSlot != null
+                ? new ProstheticSlot[]{preferredSlot}
+                : new ProstheticSlot[]{ProstheticSlot.LEFT_HAND, ProstheticSlot.RIGHT_HAND};
+
         MELEE_DISPATCH_GUARD.set(true);
         try {
-            for (ProstheticSlot slot : new ProstheticSlot[]{ProstheticSlot.LEFT_HAND, ProstheticSlot.RIGHT_HAND}) {
+            for (ProstheticSlot slot : candidateSlots) {
                 ProstheticSlot armSlot = slot == ProstheticSlot.LEFT_HAND ? ProstheticSlot.LEFT_ARM : ProstheticSlot.RIGHT_ARM;
                 LimbState arm = cap.getLimbState(armSlot);
                 if (arm.isAmputated() || (arm.getTrackType() == LimbTrackType.MECH_PROSTHETIC && arm.getStructuralDurability() <= 0.0f)) {
@@ -256,6 +280,49 @@ public final class UpperLimbWeaponHandler {
             }
         } finally {
             MELEE_DISPATCH_GUARD.set(false);
+        }
+    }
+
+    /**
+     * Applies a timed transient armor-shred modifier (e.g. from Pile Bunker Fist) that expires automatically.
+     */
+    public static void applyTimedArmorShred(LivingEntity target, double delta, long durationTicks) {
+        if (target == null || target.level().isClientSide() || durationTicks <= 0L) {
+            return;
+        }
+        AttributeInstance armor = target.getAttribute(Attributes.ARMOR);
+        if (armor == null) {
+            return;
+        }
+        if (armor.getModifier(PILE_BUNKER_ARMOR_SHRED_UUID) != null) {
+            armor.removeModifier(PILE_BUNKER_ARMOR_SHRED_UUID);
+        }
+        armor.addTransientModifier(new AttributeModifier(
+                PILE_BUNKER_ARMOR_SHRED_UUID, "lsobodymod.pile_bunker_armor_shred", delta, AttributeModifier.Operation.ADDITION
+        ));
+        ARMOR_SHRED_EXPIRY.put(target.getUUID(), target.level().getGameTime() + durationTicks);
+    }
+
+    @SubscribeEvent
+    public static void onLivingTickArmorShredCleanup(LivingEvent.LivingTickEvent event) {
+        LivingEntity entity = event.getEntity();
+        if (entity == null || entity.level().isClientSide() || ARMOR_SHRED_EXPIRY.isEmpty()) {
+            return;
+        }
+        Long expiry = ARMOR_SHRED_EXPIRY.get(entity.getUUID());
+        if (expiry != null && entity.level().getGameTime() >= expiry) {
+            ARMOR_SHRED_EXPIRY.remove(entity.getUUID());
+            AttributeInstance armor = entity.getAttribute(Attributes.ARMOR);
+            if (armor != null && armor.getModifier(PILE_BUNKER_ARMOR_SHRED_UUID) != null) {
+                armor.removeModifier(PILE_BUNKER_ARMOR_SHRED_UUID);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLivingDeathArmorShredCleanup(LivingDeathEvent event) {
+        if (event.getEntity() != null) {
+            ARMOR_SHRED_EXPIRY.remove(event.getEntity().getUUID());
         }
     }
 

@@ -21,6 +21,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -65,14 +66,23 @@ public final class BodyModCommand {
     private static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("lsobodymod")
                 .then(Commands.literal("status")
-                        .executes(ctx -> executeStatus(ctx.getSource())))
+                        .executes(ctx -> executeStatus(ctx.getSource(), null))
+                        .then(Commands.argument("target", EntityArgument.player())
+                                .requires(source -> source.hasPermission(2))
+                                .executes(ctx -> executeStatus(ctx.getSource(), EntityArgument.getPlayer(ctx, "target")))))
                 .then(Commands.literal("starmark")
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.argument("part", StringArgumentType.word())
                                 .suggests(BODY_PART_SUGGESTIONS)
                                 .executes(ctx -> executeStarMark(
                                         ctx.getSource(),
-                                        StringArgumentType.getString(ctx, "part")))))
+                                        null,
+                                        StringArgumentType.getString(ctx, "part")))
+                                .then(Commands.argument("target", EntityArgument.player())
+                                        .executes(ctx -> executeStarMark(
+                                                ctx.getSource(),
+                                                EntityArgument.getPlayer(ctx, "target"),
+                                                StringArgumentType.getString(ctx, "part"))))))
                 .then(Commands.literal("track")
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.argument("slot", StringArgumentType.word())
@@ -81,14 +91,23 @@ public final class BodyModCommand {
                                         .suggests(TRACK_SUGGESTIONS)
                                         .executes(ctx -> executeTrack(
                                                 ctx.getSource(),
+                                                null,
                                                 StringArgumentType.getString(ctx, "slot"),
-                                                StringArgumentType.getString(ctx, "type"))))))
+                                                StringArgumentType.getString(ctx, "type")))
+                                        .then(Commands.argument("target", EntityArgument.player())
+                                                .executes(ctx -> executeTrack(
+                                                        ctx.getSource(),
+                                                        EntityArgument.getPlayer(ctx, "target"),
+                                                        StringArgumentType.getString(ctx, "slot"),
+                                                        StringArgumentType.getString(ctx, "type")))))))
                 .then(registerFloatSetter("stability", 0.0f, 100.0f, (state, val) -> state.setStability(val)))
                 .then(registerFloatSetter("durability", 0.0f, Float.MAX_VALUE, (state, val) -> state.setStructuralDurability(val)))
                 .then(registerFloatSetter("energy", 0.0f, Float.MAX_VALUE, (state, val) -> state.setEnergy(val)))
                 .then(Commands.literal("purify")
                         .requires(source -> source.hasPermission(2))
-                        .executes(ctx -> executePurify(ctx.getSource())))
+                        .executes(ctx -> executePurify(ctx.getSource(), null))
+                        .then(Commands.argument("target", EntityArgument.player())
+                                .executes(ctx -> executePurify(ctx.getSource(), EntityArgument.getPlayer(ctx, "target")))))
         );
     }
 
@@ -105,15 +124,35 @@ public final class BodyModCommand {
                         .then(Commands.argument("value", FloatArgumentType.floatArg(min, max))
                                 .executes(ctx -> executeFloatSetter(
                                         ctx.getSource(),
+                                        null,
                                         name,
                                         StringArgumentType.getString(ctx, "slot"),
                                         FloatArgumentType.getFloat(ctx, "value"),
-                                        setter))));
+                                        setter))
+                                .then(Commands.argument("target", EntityArgument.player())
+                                        .executes(ctx -> executeFloatSetter(
+                                                ctx.getSource(),
+                                                EntityArgument.getPlayer(ctx, "target"),
+                                                name,
+                                                StringArgumentType.getString(ctx, "slot"),
+                                                FloatArgumentType.getFloat(ctx, "value"),
+                                                setter)))));
     }
 
-    private static int executeStatus(CommandSourceStack source) {
-        if (!(source.getEntity() instanceof ServerPlayer player)) {
-            source.sendFailure(Component.literal("This command must be run by a player."));
+    private static ServerPlayer resolveTargetPlayer(CommandSourceStack source, ServerPlayer explicitTarget) {
+        if (explicitTarget != null) {
+            return explicitTarget;
+        }
+        if (source.getEntity() instanceof ServerPlayer self) {
+            return self;
+        }
+        source.sendFailure(Component.literal("Specify a target player or run this command as a player."));
+        return null;
+    }
+
+    private static int executeStatus(CommandSourceStack source, ServerPlayer explicitTarget) {
+        ServerPlayer player = resolveTargetPlayer(source, explicitTarget);
+        if (player == null) {
             return 0;
         }
         BodyModificationProvider.get(player).ifPresent(cap -> {
@@ -189,9 +228,9 @@ public final class BodyModCommand {
         );
     }
 
-    private static int executeStarMark(CommandSourceStack source, String partName) {
-        if (!(source.getEntity() instanceof ServerPlayer player)) {
-            source.sendFailure(Component.literal("This command must be run by a player."));
+    private static int executeStarMark(CommandSourceStack source, ServerPlayer explicitTarget, String partName) {
+        ServerPlayer player = resolveTargetPlayer(source, explicitTarget);
+        if (player == null) {
             return 0;
         }
         BodyPartEnum part = parseBodyPart(partName);
@@ -218,9 +257,9 @@ public final class BodyModCommand {
         return result[0];
     }
 
-    private static int executeTrack(CommandSourceStack source, String slotName, String trackName) {
-        if (!(source.getEntity() instanceof ServerPlayer player)) {
-            source.sendFailure(Component.literal("This command must be run by a player."));
+    private static int executeTrack(CommandSourceStack source, ServerPlayer explicitTarget, String slotName, String trackName) {
+        ServerPlayer player = resolveTargetPlayer(source, explicitTarget);
+        if (player == null) {
             return 0;
         }
         ProstheticSlot slot = ProstheticSlot.byName(slotName);
@@ -264,13 +303,14 @@ public final class BodyModCommand {
 
     private static int executeFloatSetter(
             CommandSourceStack source,
+            ServerPlayer explicitTarget,
             String fieldName,
             String slotName,
             float value,
             BiConsumer<LimbState, Float> setter
     ) {
-        if (!(source.getEntity() instanceof ServerPlayer player)) {
-            source.sendFailure(Component.literal("This command must be run by a player."));
+        ServerPlayer player = resolveTargetPlayer(source, explicitTarget);
+        if (player == null) {
             return 0;
         }
         ProstheticSlot slot = ProstheticSlot.byName(slotName);
@@ -289,9 +329,9 @@ public final class BodyModCommand {
         return 1;
     }
 
-    private static int executePurify(CommandSourceStack source) {
-        if (!(source.getEntity() instanceof ServerPlayer player)) {
-            source.sendFailure(Component.literal("This command must be run by a player."));
+    private static int executePurify(CommandSourceStack source, ServerPlayer explicitTarget) {
+        ServerPlayer player = resolveTargetPlayer(source, explicitTarget);
+        if (player == null) {
             return 0;
         }
         ItemStack held = player.getMainHandItem();

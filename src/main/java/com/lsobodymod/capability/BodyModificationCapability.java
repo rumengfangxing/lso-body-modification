@@ -439,6 +439,13 @@ public class BodyModificationCapability implements IBodyModificationCapability {
     }
 
     @Override
+    public void decrementToolHandAnimTicksSilent() {
+        if (this.toolHandAnimTicks > 0) {
+            this.toolHandAnimTicks--;
+        }
+    }
+
+    @Override
     public long getLastWrenchRepairTick() {
         return lastWrenchRepairTick;
     }

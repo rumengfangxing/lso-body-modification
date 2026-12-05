@@ -269,7 +269,7 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
                 }
             }
 
-            PowerAndCoreLogic.recomputePowerState(cap);
+            PowerAndCoreLogic.recomputePowerState(player, cap);
             syncCapability(player, cap);
             HandLockHandler.syncHandLock(player);
         });
@@ -295,11 +295,7 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
 
             OrganMountState mount = cap.getOrganMount(slot);
             if (mount.hasOrgan()) {
-                ItemStack oldOrgan = mount.getOrganStack().copy();
-                writeStoredEnergy(oldOrgan, mount.getLocalEnergy());
-                if (oldOrgan.is(ModItems.COPPER_FLUID_SAC.get())) {
-                    FluidSacHandler.onRemoveFluidSac(cap, oldOrgan);
-                }
+                ItemStack oldOrgan = extractMountedOrganForReturn(cap, mount);
                 returnStackToPlayer(player, oldOrgan);
                 mount.setOrganStack(ItemStack.EMPTY);
                 mount.setMaxLocalEnergy(0.0f);
@@ -343,11 +339,7 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
 
             OrganMountState mount = cap.getOrganMount(slot);
             if (mount.hasOrgan()) {
-                ItemStack oldOrgan = mount.getOrganStack().copy();
-                writeStoredEnergy(oldOrgan, mount.getLocalEnergy());
-                if (oldOrgan.is(ModItems.COPPER_FLUID_SAC.get())) {
-                    FluidSacHandler.onRemoveFluidSac(cap, oldOrgan);
-                }
+                ItemStack oldOrgan = extractMountedOrganForReturn(cap, mount);
                 returnStackToPlayer(player, oldOrgan);
             }
 
@@ -393,11 +385,12 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
             }
 
             PowerAndCoreLogic.recomputePowerState(player, cap);
-            if (toInstall.getItem() instanceof ElectricCoreItem) {
+            if (toInstall.getItem() instanceof ElectricCoreItem electric) {
                 int itemFe = ElectricCoreItem.getStoredFe(toInstall);
                 if (itemFe > 0) {
                     cap.setFeBuffer(cap.getFeBuffer() + itemFe);
                 }
+                ElectricCoreItem.setStoredFe(toInstall, 0, electric.getBaseMaxFe());
             }
             syncCapability(player, cap);
         });
@@ -471,7 +464,7 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
                 }
             }
 
-            PowerAndCoreLogic.recomputePowerState(cap);
+            PowerAndCoreLogic.recomputePowerState(player, cap);
             syncCapability(player, cap);
             HandLockHandler.syncHandLock(player);
         });
@@ -507,15 +500,7 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
             if (!mount.hasOrgan()) {
                 return;
             }
-            ItemStack oldOrgan = mount.getOrganStack().copy();
-            writeStoredEnergy(oldOrgan, mount.getLocalEnergy());
-            if (oldOrgan.is(ModItems.COPPER_FLUID_SAC.get())) {
-                FluidSacHandler.onRemoveFluidSac(cap, oldOrgan);
-            } else if (oldOrgan.getItem() instanceof ElectricCoreItem electric) {
-                int takeFe = Math.min(cap.getFeBuffer(), electric.getBaseMaxFe());
-                ElectricCoreItem.setStoredFe(oldOrgan, takeFe, electric.getBaseMaxFe());
-                cap.setFeBuffer(Math.max(0, cap.getFeBuffer() - takeFe));
-            }
+            ItemStack oldOrgan = extractMountedOrganForReturn(cap, mount);
             returnStackToPlayer(player, oldOrgan);
             mount.setOrganStack(ItemStack.EMPTY);
             mount.setMaxLocalEnergy(0.0f);
@@ -1045,13 +1030,31 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
         writeStoredFloat(stack, TAG_STORED_ENERGY, energy);
     }
 
-    private void popInterfaceMount(ServerPlayer player, IBodyModificationCapability cap, OrganMountState mount) {
-        if (mount.hasOrgan()) {
-            ItemStack oldOrgan = mount.getOrganStack().copy();
-            writeStoredEnergy(oldOrgan, mount.getLocalEnergy());
+    /**
+     * Extracts a mounted organ stack for returning to the player, consistently settling
+     * local energy, Copper Fluid Sac fluid volume, and Electric Core FE buffer.
+     */
+    public static ItemStack extractMountedOrganForReturn(IBodyModificationCapability cap, OrganMountState mount) {
+        if (mount == null || !mount.hasOrgan()) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack oldOrgan = mount.getOrganStack().copy();
+        writeStoredEnergy(oldOrgan, mount.getLocalEnergy());
+        if (cap != null) {
             if (oldOrgan.is(ModItems.COPPER_FLUID_SAC.get())) {
                 FluidSacHandler.onRemoveFluidSac(cap, oldOrgan);
+            } else if (oldOrgan.getItem() instanceof ElectricCoreItem electric) {
+                int takeFe = Math.min(cap.getFeBuffer(), electric.getBaseMaxFe());
+                ElectricCoreItem.setStoredFe(oldOrgan, takeFe, electric.getBaseMaxFe());
+                cap.setFeBuffer(Math.max(0, cap.getFeBuffer() - takeFe));
             }
+        }
+        return oldOrgan;
+    }
+
+    private void popInterfaceMount(ServerPlayer player, IBodyModificationCapability cap, OrganMountState mount) {
+        if (mount.hasOrgan()) {
+            ItemStack oldOrgan = extractMountedOrganForReturn(cap, mount);
             returnStackToPlayer(player, oldOrgan);
         }
         if (mount.hasInterface()) {

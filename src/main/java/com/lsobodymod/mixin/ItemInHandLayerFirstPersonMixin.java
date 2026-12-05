@@ -58,7 +58,8 @@ public abstract class ItemInHandLayerFirstPersonMixin {
         boolean[] preHide = ClientRenderEvents.ForgeBusEvents.getPreHideArmVisibility();
         boolean showLeft = (preHide != null ? preHide[0] : PlayerAnimBridge.shouldShowArmInFirstPersonPass(player, HumanoidArm.LEFT))
                 || BodyModRenderLayer.hasFirstPersonOverlay(player, HumanoidArm.LEFT);
-        boolean showRight = preHide != null ? preHide[1] : PlayerAnimBridge.shouldShowArmInFirstPersonPass(player, HumanoidArm.RIGHT);
+        boolean showRight = (preHide != null ? preHide[1] : PlayerAnimBridge.shouldShowArmInFirstPersonPass(player, HumanoidArm.RIGHT))
+                || BodyModRenderLayer.hasFirstPersonOverlay(player, HumanoidArm.RIGHT);
         BodyModRenderLayer.renderFirstPersonPassUpperBody(
                 poseStack,
                 bufferSource,

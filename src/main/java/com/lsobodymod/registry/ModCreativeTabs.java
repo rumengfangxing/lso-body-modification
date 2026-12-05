@@ -30,13 +30,16 @@ public final class ModCreativeTabs {
                     .icon(() -> new ItemStack(ModItems.NATIVE_ARM.get()))
                     .displayItems((parameters, output) -> {
                         for (RegistryObject<Item> entry : LSOBodyMod.ITEMS.getEntries()) {
+                            if (entry.getId().getPath().startsWith("test_")) {
+                                continue;
+                            }
                             Item item = entry.get();
                             if (item instanceof BoundAlienHandItem) {
                                 continue;
                             }
                             if (item instanceof CraftedProstheticItem) {
                                 for (String matId : new String[]{
-                                        "minecraft:minecraft_wood",
+                                        "minecraft:wood",
                                         "create:andesite_alloy",
                                         "minecraft:iron",
                                         "create:brass"

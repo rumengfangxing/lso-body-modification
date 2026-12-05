@@ -12,8 +12,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
 
 import javax.annotation.Nullable;
 
@@ -21,7 +19,6 @@ import javax.annotation.Nullable;
  * Client-only durability/stability bar helper for {@link BoundAlienHandItem}
  * so the common item class remains free of {@code net.minecraft.client.*} imports.
  */
-@OnlyIn(Dist.CLIENT)
 public final class BoundAlienHandClientHelper {
     private static final int MECH_BAR_COLOR = 0xFFB833;
     private static final int MECH_BAR_LOW_COLOR = 0xFF3333;

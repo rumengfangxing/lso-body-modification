@@ -135,6 +135,9 @@ public interface IBodyModificationCapability {
 
     void setToolHandAnimTicks(int animTicks);
 
+    /** Decrements toolHandAnimTicks by 1 locally without triggering a full network NBT sync. */
+    void decrementToolHandAnimTicksSilent();
+
     long getLastWrenchRepairTick();
 
     void setLastWrenchRepairTick(long gameTime);

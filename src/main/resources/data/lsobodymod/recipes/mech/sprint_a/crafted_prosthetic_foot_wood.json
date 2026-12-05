@@ -15,6 +15,6 @@
   },
   "result": {
     "item": "lsobodymod:crafted_prosthetic_foot",
-    "nbt": "{lsobodymod_material:\"minecraft:minecraft_wood\"}"
+    "nbt": "{lsobodymod_material:\"minecraft:wood\"}"
   }
 }

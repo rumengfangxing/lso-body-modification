@@ -301,8 +301,12 @@ public final class ClientRenderEvents {
             if (mc.level != null) {
                 for (Player p : mc.level.players()) {
                     if (p instanceof AbstractClientPlayer clientPlayer) {
+                        BodyModificationProvider.get(clientPlayer).ifPresent(cap -> cap.decrementToolHandAnimTicksSilent());
                         PlayerAnimBridge.updatePlayerAnim(clientPlayer);
                     }
+                }
+                if ((mc.level.getGameTime() & 63L) == 0L) {
+                    PlayerAnimBridge.pruneInactive(mc.level.players());
                 }
             }
         }

@@ -12,7 +12,6 @@ import com.lsobodymod.menu.ModMenus;
 import com.lsobodymod.registry.ModAttributes;
 import com.lsobodymod.registry.ModCreativeTabs;
 import com.lsobodymod.registry.ModItems;
-import com.lsobodymod.registry.ModLootModifiers;
 import com.lsobodymod.registry.ModRecipes;
 import com.mojang.logging.LogUtils;
 import net.minecraft.world.item.Item;
@@ -40,7 +39,6 @@ public class LSOBodyMod {
         ITEMS.register(modEventBus);
         ModAttributes.register(modEventBus);
         ModRecipes.register(modEventBus);
-        ModLootModifiers.register(modEventBus);
         ModCreativeTabs.register(modEventBus);
         ModMenus.register(modEventBus);
         LsoTemperatureBridge.register(modEventBus);
@@ -48,7 +46,6 @@ public class LSOBodyMod {
 
         GeckoLib.initialize();
         CapabilityEvents.register(modEventBus, MinecraftForge.EVENT_BUS);
-        MinecraftForge.EVENT_BUS.register(this);
 
         LOGGER.info("LSO Body Modification initialized");
     }

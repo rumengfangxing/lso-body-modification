@@ -61,9 +61,8 @@ public final class BodyModSyncEvents {
         BodyModificationProvider.get(serverPlayer).ifPresent(cap -> {
             int animTicks = cap.getToolHandAnimTicks();
             if (animTicks > 0) {
-                int nextTicks = animTicks - 1;
-                cap.setToolHandAnimTicks(nextTicks);
-                if (nextTicks == 0 && cap.getToolHandAnimState() != 0) {
+                cap.decrementToolHandAnimTicksSilent();
+                if (cap.getToolHandAnimTicks() == 0 && cap.getToolHandAnimState() != 0) {
                     cap.setToolHandAnimState(0);
                 }
             }

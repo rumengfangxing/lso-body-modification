@@ -4,6 +4,7 @@ import com.lsobodymod.LSOBodyMod;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -36,7 +37,7 @@ public final class CreateIntegrationBridge {
     };
 
     private static volatile boolean backtankResolved = false;
-    private static volatile Method getWornByMethod;
+    private static volatile Class<?> backtankItemClass;
     private static volatile Method getAllWithAirMethod;
     private static volatile Method maxAirMethod;
 
@@ -80,13 +81,9 @@ public final class CreateIntegrationBridge {
             return false;
         }
         try {
-            if (getWornByMethod != null) {
-                Object wornObj = getWornByMethod.invoke(null, player);
-                if (wornObj instanceof ItemStack worn && !worn.isEmpty()) {
-                    if (addAirToBacktank(worn, amount)) {
-                        return true;
-                    }
-                }
+            ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
+            if (!chest.isEmpty() && isBacktankStack(chest) && addAirToBacktank(chest, amount)) {
+                return true;
             }
             if (getAllWithAirMethod != null) {
                 Object listObj = getAllWithAirMethod.invoke(null, player);
@@ -118,13 +115,11 @@ public final class CreateIntegrationBridge {
             return 0.0f;
         }
         try {
-            if (getWornByMethod != null) {
-                Object wornObj = getWornByMethod.invoke(null, player);
-                if (wornObj instanceof ItemStack worn && !worn.isEmpty()) {
-                    float drained = takeAirFromBacktank(worn, maxDrain);
-                    if (drained > 0.0f) {
-                        return drained;
-                    }
+            ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
+            if (!chest.isEmpty() && isBacktankStack(chest)) {
+                float drained = takeAirFromBacktank(chest, maxDrain);
+                if (drained > 0.0f) {
+                    return drained;
                 }
             }
             if (getAllWithAirMethod != null) {
@@ -294,14 +289,13 @@ public final class CreateIntegrationBridge {
                 return;
             }
             try {
-                Class<?> backtankItemClass = Class.forName(
+                backtankItemClass = Class.forName(
                         "com.simibubi.create.content.equipment.armor.BacktankItem",
                         false,
                         CreateIntegrationBridge.class.getClassLoader()
                 );
-                getWornByMethod = backtankItemClass.getMethod("getWornBy", LivingEntity.class);
             } catch (Throwable ignored) {
-                getWornByMethod = null;
+                backtankItemClass = null;
             }
             try {
                 Class<?> utilClass = Class.forName(
@@ -317,6 +311,12 @@ public final class CreateIntegrationBridge {
             }
             backtankResolved = true;
         }
+    }
+
+    private static boolean isBacktankStack(ItemStack stack) {
+        return stack != null && !stack.isEmpty()
+                && backtankItemClass != null
+                && backtankItemClass.isInstance(stack.getItem());
     }
 
     private static void resolveGogglesMethod() {
