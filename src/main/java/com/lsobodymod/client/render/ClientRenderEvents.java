@@ -5,12 +5,12 @@ import com.lsobodymod.api.LimbState;
 import com.lsobodymod.api.LimbTrackType;
 import com.lsobodymod.api.ProstheticSlot;
 import com.lsobodymod.capability.BodyModificationProvider;
+import com.lsobodymod.client.ToolHandClientHelper;
 import com.lsobodymod.compat.playeranim.PlayerAnimBridge;
 import com.lsobodymod.compat.tacz.TaczCompat;
 import com.lsobodymod.data.CraftedProstheticMaterialManager;
 import com.lsobodymod.item.BoundAlienHandItem;
 import com.lsobodymod.item.CraftedProstheticItem;
-import com.lsobodymod.logic.ToolHandHandler;
 import com.lsobodymod.registry.ModItems;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -19,14 +19,19 @@ import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.ModelEvent;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.client.event.RegisterColorHandlersEvent;
 import net.minecraftforge.client.event.RenderArmEvent;
@@ -37,6 +42,9 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.minecraftforge.registries.ForgeRegistries;
+
+import java.util.Map;
 
 /**
  * Registers {@link BodyModRenderLayer} on both {@code "default"} and {@code "slim"} player skins,
@@ -94,13 +102,40 @@ public final class ClientRenderEvents {
                     ModItems.CRAFTED_PROSTHETIC_FOOT.get()
             );
         }
+
+        @SubscribeEvent
+        public static void onModifyBakingResult(ModelEvent.ModifyBakingResult event) {
+            Map<ResourceLocation, BakedModel> models = event.getModels();
+            for (Item proxyItem : new Item[]{
+                    ModItems.BOUND_ALIEN_HAND.get(),
+                    ModItems.BOUND_HEAVY_FIST.get(),
+                    ModItems.BOUND_SAW_CLEAVER.get(),
+                    ModItems.BOUND_MECH_TOOL.get()
+            }) {
+                ResourceLocation key = ForgeRegistries.ITEMS.getKey(proxyItem);
+                if (key == null) {
+                    continue;
+                }
+                ModelResourceLocation mrl = new ModelResourceLocation(key, "inventory");
+                BakedModel existing = models.get(mrl);
+                if (existing != null && !(existing instanceof BoundAlienHandBakedModel)) {
+                    models.put(mrl, new BoundAlienHandBakedModel(existing));
+                }
+            }
+        }
     }
 
     @Mod.EventBusSubscriber(modid = LSOBodyMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
     public static final class ForgeBusEvents {
         private static final ThreadLocal<boolean[]> SAVED_LIMB_VISIBILITY = ThreadLocal.withInitial(() -> null);
+        private static final ThreadLocal<boolean[]> PRE_HIDE_ARM_VISIBILITY = ThreadLocal.withInitial(() -> null);
+        private static final ThreadLocal<Boolean> SUPPRESS_RENDER_ARM_OVERLAY = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
         private ForgeBusEvents() {
+        }
+
+        public static boolean[] getPreHideArmVisibility() {
+            return PRE_HIDE_ARM_VISIBILITY.get();
         }
 
         @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -116,6 +151,7 @@ public final class ClientRenderEvents {
                     model.rightLeg.visible, model.rightPants.visible
             };
             SAVED_LIMB_VISIBILITY.set(saved);
+            PRE_HIDE_ARM_VISIBILITY.set(new boolean[]{model.leftArm.visible, model.rightArm.visible});
 
             BodyModificationProvider.get(player).ifPresent(cap -> {
                 if (shouldHideNativeLimb(cap.getLimbState(ProstheticSlot.LEFT_ARM))) {
@@ -139,6 +175,7 @@ public final class ClientRenderEvents {
 
         @SubscribeEvent(priority = EventPriority.HIGHEST)
         public static void onRenderPlayerPost(RenderPlayerEvent.Post event) {
+            PRE_HIDE_ARM_VISIBILITY.remove();
             boolean[] saved = SAVED_LIMB_VISIBILITY.get();
             if (saved == null) {
                 return;
@@ -169,7 +206,8 @@ public final class ClientRenderEvents {
             if (hideNative) {
                 event.setCanceled(true);
             }
-            if (BodyModRenderLayer.hasFirstPersonOverlay(player, arm)) {
+            if (!Boolean.TRUE.equals(SUPPRESS_RENDER_ARM_OVERLAY.get())
+                    && BodyModRenderLayer.hasFirstPersonOverlay(player, arm)) {
                 BodyModRenderLayer.renderFirstPersonArm(
                         event.getPoseStack(),
                         event.getMultiBufferSource(),
@@ -213,14 +251,11 @@ public final class ClientRenderEvents {
             poseStack.mulPose(Axis.YP.rotationDegrees(f * f6 * 70.0F));
             poseStack.mulPose(Axis.ZP.rotationDegrees(f * f5 * -20.0F));
 
-            // 挖掘时让第一人称工具手前探并高频微振
+            // 挖掘时让第一人称工具手保持稳态前探姿势，抖动仅由手部 GeckoLib 动画驱动（上臂与躯干不抖动）
             Minecraft mc = Minecraft.getInstance();
-            if (ToolHandHandler.isToolHandActive(player)
-                    && mc.gameMode != null
-                    && mc.gameMode.isDestroying()) {
-                float age = player.tickCount + mc.getFrameTime();
-                poseStack.translate(f * -0.18F, 0.10F + 0.015F * Mth.sin(age * 2.8F), -0.18F + 0.02F * Mth.cos(age * 2.8F));
-                poseStack.mulPose(Axis.XP.rotationDegrees(-18.0F + 4.0F * Mth.sin(age * 2.4F)));
+            if (ToolHandClientHelper.isMiningWithOffhandTool(player)) {
+                poseStack.translate(f * -0.22F, 0.16F, -0.24F);
+                poseStack.mulPose(Axis.XP.rotationDegrees(-12.0F));
             }
 
             // 与原版 ItemInHandRenderer.renderPlayerArm 完全一致的 Y-down 手臂空间变换
@@ -235,20 +270,25 @@ public final class ClientRenderEvents {
                     .map(cap -> shouldHideNativeLimb(cap.getLimbState(armSlot)))
                     .orElse(false);
             if (!hideNativeArm && mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer playerRenderer) {
-                if (arm == HumanoidArm.RIGHT) {
-                    playerRenderer.renderRightHand(poseStack, event.getMultiBufferSource(), event.getPackedLight(), player);
-                } else {
-                    playerRenderer.renderLeftHand(poseStack, event.getMultiBufferSource(), event.getPackedLight(), player);
+                SUPPRESS_RENDER_ARM_OVERLAY.set(Boolean.TRUE);
+                try {
+                    if (arm == HumanoidArm.RIGHT) {
+                        playerRenderer.renderRightHand(poseStack, event.getMultiBufferSource(), event.getPackedLight(), player);
+                    } else {
+                        playerRenderer.renderLeftHand(poseStack, event.getMultiBufferSource(), event.getPackedLight(), player);
+                    }
+                } finally {
+                    SUPPRESS_RENDER_ARM_OVERLAY.remove();
                 }
-            } else {
-                BodyModRenderLayer.renderFirstPersonArm(
-                        poseStack,
-                        event.getMultiBufferSource(),
-                        event.getPackedLight(),
-                        player,
-                        arm
-                );
             }
+            // Always render prosthetic arm/hand and forearm organ overlays on top of optional native arm
+            BodyModRenderLayer.renderFirstPersonArm(
+                    poseStack,
+                    event.getMultiBufferSource(),
+                    event.getPackedLight(),
+                    player,
+                    arm
+            );
             poseStack.popPose();
         }
 
@@ -273,7 +313,9 @@ public final class ClientRenderEvents {
         }
 
         private static boolean shouldHideNativeLimb(LimbState state) {
-            return state != null && (state.isAmputated() || state.getTrackType() != LimbTrackType.NATIVE_FLESH);
+            return state != null && (state.isAmputated()
+                    || (state.getTrackType() != LimbTrackType.NATIVE_FLESH
+                    && BodyModRenderLayer.hasResolvedGeoModel(state.getProstheticStack())));
         }
     }
 }

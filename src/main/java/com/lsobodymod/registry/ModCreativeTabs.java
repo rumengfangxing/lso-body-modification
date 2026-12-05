@@ -2,6 +2,7 @@ package com.lsobodymod.registry;
 
 import com.lsobodymod.LSOBodyMod;
 import com.lsobodymod.item.BioOrganItem;
+import com.lsobodymod.item.BoundAlienHandItem;
 import com.lsobodymod.item.CraftedProstheticItem;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -29,10 +30,10 @@ public final class ModCreativeTabs {
                     .icon(() -> new ItemStack(ModItems.NATIVE_ARM.get()))
                     .displayItems((parameters, output) -> {
                         for (RegistryObject<Item> entry : LSOBodyMod.ITEMS.getEntries()) {
-                            if (entry == ModItems.BOUND_ALIEN_HAND) {
+                            Item item = entry.get();
+                            if (item instanceof BoundAlienHandItem) {
                                 continue;
                             }
-                            Item item = entry.get();
                             if (item instanceof CraftedProstheticItem) {
                                 for (String matId : new String[]{
                                         "minecraft:minecraft_wood",

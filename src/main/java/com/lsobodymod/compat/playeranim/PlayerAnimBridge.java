@@ -6,9 +6,12 @@ import com.lsobodymod.api.LimbState;
 import com.lsobodymod.api.LimbTrackType;
 import com.lsobodymod.api.ProstheticSlot;
 import com.lsobodymod.capability.BodyModificationProvider;
+import com.lsobodymod.client.ToolHandClientHelper;
 import com.lsobodymod.compat.tacz.TaczCompat;
 import com.lsobodymod.logic.PowerAndCoreLogic;
+import com.lsobodymod.logic.ToolHandHandler;
 import com.lsobodymod.registry.ModTags;
+import dev.kosmx.playerAnim.api.firstPerson.FirstPersonConfiguration;
 import dev.kosmx.playerAnim.api.firstPerson.FirstPersonMode;
 import dev.kosmx.playerAnim.api.layered.IAnimation;
 import dev.kosmx.playerAnim.api.layered.KeyframeAnimationPlayer;
@@ -16,6 +19,7 @@ import dev.kosmx.playerAnim.api.layered.ModifierLayer;
 import dev.kosmx.playerAnim.api.layered.modifier.AbstractFadeModifier;
 import dev.kosmx.playerAnim.core.data.KeyframeAnimation;
 import dev.kosmx.playerAnim.core.util.Ease;
+import dev.kosmx.playerAnim.impl.IAnimatedPlayer;
 import dev.kosmx.playerAnim.impl.IUpperPartHelper;
 import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationAccess;
 import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationFactory;
@@ -73,6 +77,14 @@ public final class PlayerAnimBridge {
         }
     }
 
+    public static boolean isFirstPersonPass() {
+        return isLoaded() && ClientImpl.isFirstPersonPass();
+    }
+
+    public static boolean shouldShowArmInFirstPersonPass(AbstractClientPlayer player, HumanoidArm arm) {
+        return isLoaded() && player != null && ClientImpl.shouldShowArmInFirstPersonPass(player, arm);
+    }
+
     @OnlyIn(Dist.CLIENT)
     private static final class ClientImpl {
         private static final ResourceLocation LAYER_ID = new ResourceLocation(LSOBodyMod.MODID, "limb_anim");
@@ -97,6 +109,20 @@ public final class PlayerAnimBridge {
 
         private static void clearCache() {
             LAST_PLAYED.clear();
+        }
+
+        private static boolean isFirstPersonPass() {
+            return FirstPersonMode.isFirstPersonPass();
+        }
+
+        private static boolean shouldShowArmInFirstPersonPass(AbstractClientPlayer player, HumanoidArm arm) {
+            if (player instanceof IAnimatedPlayer animated) {
+                FirstPersonConfiguration cfg = animated.playerAnimator_getAnimation().getFirstPersonConfiguration();
+                if (cfg != null) {
+                    return arm == HumanoidArm.LEFT ? cfg.isShowLeftArm() : cfg.isShowRightArm();
+                }
+            }
+            return true;
         }
 
         @SuppressWarnings("unchecked")
@@ -172,19 +198,15 @@ public final class PlayerAnimBridge {
         }
 
         private static int resolveToolHandAnimCode(AbstractClientPlayer player, IBodyModificationCapability cap) {
+            int localMining = ToolHandClientHelper.getLocalMiningAnimCode(player);
+            if (localMining != 0) {
+                return localMining;
+            }
             if (cap.getToolHandAnimTicks() > 0) {
                 return cap.getToolHandAnimState();
             }
-            if (PowerAndCoreLogic.getAvailableSU(player, cap) <= 0.0f) {
+            if (!ToolHandHandler.isToolHandActive(player) && PowerAndCoreLogic.getAvailableSU(player, cap) <= 0.0f) {
                 return 0;
-            }
-            Minecraft mc = Minecraft.getInstance();
-            if (player == mc.player && mc.gameMode != null && mc.gameMode.isDestroying()) {
-                if (mc.hitResult instanceof BlockHitResult bhr
-                        && player.level().getBlockState(bhr.getBlockPos()).is(BlockTags.LOGS)) {
-                    return 2;
-                }
-                return 1;
             }
             return 0;
         }

@@ -47,6 +47,7 @@ public class MountTransformManager extends SimpleJsonResourceReloadListener {
     private volatile Map<String, MountTransform> slotDefaults = new HashMap<>(BUILTIN_SLOT_DEFAULTS);
     private volatile Map<ResourceLocation, MountTransform> itemOverrides = Collections.emptyMap();
     private volatile Map<ResourceLocation, Map<String, MountTransform>> itemSlotOverrides = Collections.emptyMap();
+    private volatile Map<ResourceLocation, ItemVisualSpec> itemVisualSpecs = Collections.emptyMap();
 
     private MountTransformManager() {
         super(GSON, DIRECTORY);
@@ -64,6 +65,7 @@ public class MountTransformManager extends SimpleJsonResourceReloadListener {
         Map<String, MountTransform> loadedSlots = new HashMap<>(BUILTIN_SLOT_DEFAULTS);
         Map<ResourceLocation, MountTransform> loadedItems = new HashMap<>();
         Map<ResourceLocation, Map<String, MountTransform>> loadedItemSlots = new HashMap<>();
+        Map<ResourceLocation, ItemVisualSpec> loadedVisualSpecs = new HashMap<>();
 
         for (Map.Entry<ResourceLocation, JsonElement> entry : objects.entrySet()) {
             ResourceLocation fileId = entry.getKey();
@@ -106,6 +108,10 @@ public class MountTransformManager extends SimpleJsonResourceReloadListener {
                                 MountTransform itemTransform = parseTransform(itemObj, MountTransform.IDENTITY, fileId);
                                 loadedItems.put(itemId, itemTransform);
                                 parseSlotOverrides(itemObj, itemId, itemTransform, loadedItemSlots, fileId);
+                                ItemVisualSpec visualSpec = parseVisualSpec(itemObj, fileId);
+                                if (visualSpec != null) {
+                                    loadedVisualSpecs.put(itemId, visualSpec);
+                                }
                             } else {
                                 LSOBodyMod.LOGGER.warn("Invalid item id '{}' in mount file {}",
                                         itemEntry.getKey(), fileId);
@@ -124,6 +130,10 @@ public class MountTransformManager extends SimpleJsonResourceReloadListener {
                             MountTransform itemTransform = parseTransform(root, MountTransform.IDENTITY, fileId);
                             loadedItems.put(itemId, itemTransform);
                             parseSlotOverrides(root, itemId, itemTransform, loadedItemSlots, fileId);
+                            ItemVisualSpec visualSpec = parseVisualSpec(root, fileId);
+                            if (visualSpec != null) {
+                                loadedVisualSpecs.put(itemId, visualSpec);
+                            }
                         } else {
                             LSOBodyMod.LOGGER.warn("Invalid item id '{}' in mount file {}",
                                     itemEl.getAsString(), fileId);
@@ -144,8 +154,9 @@ public class MountTransformManager extends SimpleJsonResourceReloadListener {
             frozenSlotOverrides.put(e.getKey(), Collections.unmodifiableMap(e.getValue()));
         }
         this.itemSlotOverrides = Collections.unmodifiableMap(frozenSlotOverrides);
-        LSOBodyMod.LOGGER.debug("Loaded {} slot mount defaults, {} item overrides, and {} per-slot item overrides",
-                loadedSlots.size(), loadedItems.size(), frozenSlotOverrides.size());
+        this.itemVisualSpecs = Collections.unmodifiableMap(loadedVisualSpecs);
+        LSOBodyMod.LOGGER.debug("Loaded {} slot mount defaults, {} item overrides, {} per-slot item overrides, and {} visual specs",
+                loadedSlots.size(), loadedItems.size(), frozenSlotOverrides.size(), loadedVisualSpecs.size());
     }
 
     private static void parseSlotOverrides(JsonObject itemObj,
@@ -227,6 +238,76 @@ public class MountTransformManager extends SimpleJsonResourceReloadListener {
         }
     }
 
+    public void applyItemOverrideWithoutMirror(PoseStack poseStack, String boneName, String slotName, ItemStack stack) {
+        MountTransform resolvedOverride = resolveItemOrSlotOverride(boneName, slotName, stack);
+        if (resolvedOverride != null) {
+            resolvedOverride.applyWithoutMirror(poseStack);
+        }
+    }
+
+    public boolean isItemMirroredOnly(String boneName, String slotName, ItemStack stack) {
+        MountTransform resolvedOverride = resolveItemOrSlotOverride(boneName, slotName, stack);
+        return resolvedOverride != null && resolvedOverride.mirror();
+    }
+
+    public ResourceLocation resolveModelId(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return null;
+        }
+        ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        if (itemId == null) {
+            return null;
+        }
+        ItemVisualSpec spec = itemVisualSpecs.get(itemId);
+        return (spec != null && spec.modelId() != null) ? spec.modelId() : itemId;
+    }
+
+    public ResourceLocation resolveAnimationId(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return null;
+        }
+        ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        if (itemId == null) {
+            return null;
+        }
+        ItemVisualSpec spec = itemVisualSpecs.get(itemId);
+        if (spec != null && spec.animationId() != null) {
+            return spec.animationId();
+        }
+        return (spec != null && spec.modelId() != null) ? spec.modelId() : itemId;
+    }
+
+    public ResourceLocation resolveTextureId(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return null;
+        }
+        ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        if (itemId == null) {
+            return null;
+        }
+        ItemVisualSpec spec = itemVisualSpecs.get(itemId);
+        if (spec != null && spec.textureId() != null) {
+            return spec.textureId();
+        }
+        return (spec != null && spec.modelId() != null) ? spec.modelId() : itemId;
+    }
+
+    public float[] resolveConfiguredTint(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return null;
+        }
+        ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        if (itemId == null) {
+            return null;
+        }
+        ItemVisualSpec spec = itemVisualSpecs.get(itemId);
+        if (spec == null || spec.tint() == null) {
+            return null;
+        }
+        float[] t = spec.tint();
+        return new float[]{t[0], t[1], t[2]};
+    }
+
     public boolean isMirrored(String boneName, String slotName, ItemStack stack) {
         boolean mirrored = getSlotDefault(boneName).mirror();
         MountTransform resolvedOverride = resolveItemOrSlotOverride(boneName, slotName, stack);
@@ -242,6 +323,32 @@ public class MountTransformManager extends SimpleJsonResourceReloadListener {
             return slotOverride;
         }
         return getItemOverride(stack);
+    }
+
+    private static ItemVisualSpec parseVisualSpec(JsonObject obj, ResourceLocation fileId) {
+        ResourceLocation modelId = readResourceLocation(obj, "model", fileId);
+        ResourceLocation animationId = readResourceLocation(obj, "animation", fileId);
+        ResourceLocation textureId = readResourceLocation(obj, "texture", fileId);
+        float[] tint = obj.has("tint") ? readVec3(obj, "tint", 1.0f, 1.0f, 1.0f, fileId) : null;
+        if (modelId == null && animationId == null && textureId == null && tint == null) {
+            return null;
+        }
+        return new ItemVisualSpec(modelId, animationId, textureId, tint);
+    }
+
+    private static ResourceLocation readResourceLocation(JsonObject obj, String key, ResourceLocation fileId) {
+        if (!obj.has(key)) {
+            return null;
+        }
+        JsonElement el = obj.get(key);
+        if (el.isJsonPrimitive() && el.getAsJsonPrimitive().isString()) {
+            ResourceLocation loc = ResourceLocation.tryParse(el.getAsString());
+            if (loc != null) {
+                return loc;
+            }
+        }
+        LSOBodyMod.LOGGER.warn("Field '{}' in mount file {} is not a valid ResourceLocation", key, fileId);
+        return null;
     }
 
     private static MountTransform parseTransform(JsonObject obj, MountTransform fallback, ResourceLocation fileId) {
@@ -302,6 +409,14 @@ public class MountTransformManager extends SimpleJsonResourceReloadListener {
         return def;
     }
 
+    public record ItemVisualSpec(
+            ResourceLocation modelId,
+            ResourceLocation animationId,
+            ResourceLocation textureId,
+            float[] tint
+    ) {
+    }
+
     /**
      * Immutable 3D transform applied to a player anatomical bone before rendering a prosthetic or organ.
      */
@@ -352,6 +467,24 @@ public class MountTransformManager extends SimpleJsonResourceReloadListener {
             float sx = mirror ? -scaleX : scaleX;
             if (sx != 1.0f || scaleY != 1.0f || scaleZ != 1.0f) {
                 poseStack.scale(sx, scaleY, scaleZ);
+            }
+        }
+
+        public void applyWithoutMirror(PoseStack poseStack) {
+            if (offsetX != 0.0f || offsetY != 0.0f || offsetZ != 0.0f) {
+                poseStack.translate(offsetX, offsetY, offsetZ);
+            }
+            if (rotationZ != 0.0f) {
+                poseStack.mulPose(Axis.ZP.rotationDegrees(rotationZ));
+            }
+            if (rotationY != 0.0f) {
+                poseStack.mulPose(Axis.YP.rotationDegrees(rotationY));
+            }
+            if (rotationX != 0.0f) {
+                poseStack.mulPose(Axis.XP.rotationDegrees(rotationX));
+            }
+            if (scaleX != 1.0f || scaleY != 1.0f || scaleZ != 1.0f) {
+                poseStack.scale(scaleX, scaleY, scaleZ);
             }
         }
     }

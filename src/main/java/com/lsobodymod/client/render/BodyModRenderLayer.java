@@ -3,14 +3,17 @@ package com.lsobodymod.client.render;
 import com.lsobodymod.LSOBodyMod;
 import com.lsobodymod.api.IBodyModificationCapability;
 import com.lsobodymod.api.InterfaceSlot;
+import com.lsobodymod.api.LimbSide;
 import com.lsobodymod.api.LimbState;
 import com.lsobodymod.api.LimbTrackType;
 import com.lsobodymod.api.OrganMountState;
 import com.lsobodymod.api.ProstheticSlot;
 import com.lsobodymod.capability.BodyModificationProvider;
+import com.lsobodymod.client.ToolHandClientHelper;
 import com.lsobodymod.compat.playeranim.PlayerAnimBridge;
 import com.lsobodymod.data.MountTransformManager;
 import com.lsobodymod.logic.PowerAndCoreLogic;
+import com.lsobodymod.logic.ToolHandHandler;
 import com.lsobodymod.registry.ModTags;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -153,6 +156,7 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
                                              IBodyModificationCapability cap,
                                              float ageInTicks,
                                              boolean lowerBodyOnly) {
+        boolean slim = "slim".equals(player.getModelName());
         for (ProstheticSlot slot : ProstheticSlot.values()) {
             if (isLowerSlot(slot) != lowerBodyOnly) {
                 continue;
@@ -172,15 +176,17 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
 
             ItemStack stack = state.getProstheticStack();
             AnimState animState = evaluateLimbAnimState(player, cap, state);
+            boolean hideDistal = shouldHideBuiltInDistalSubBones(cap, slot);
 
             poseStack.pushPose();
             bone.translateAndRotate(poseStack);
-            MountTransformManager.INSTANCE.applySlotDefault(poseStack, boneName);
-            applyProstheticSubOffset(poseStack, slot);
-            MountTransformManager.INSTANCE.applyItemOverride(poseStack, boneName, slot.name(), stack);
-
-            boolean mirrored = MountTransformManager.INSTANCE.isMirrored(boneName, slot.name(), stack);
-            if (!tryRenderGeoModel(poseStack, bufferSource, packedLight, stack, animState, ageInTicks, mirrored)) {
+            if (hasResolvedGeoModel(stack)) {
+                applyProstheticGeoTransform(poseStack, boneName, slot, stack, slim);
+                tryRenderGeoModel(poseStack, bufferSource, packedLight, stack, cap, animState, ageInTicks, hideDistal);
+            } else {
+                MountTransformManager.INSTANCE.applySlotDefault(poseStack, boneName);
+                applyProstheticSubOffset(poseStack, slot);
+                MountTransformManager.INSTANCE.applyItemOverride(poseStack, boneName, slot.name(), stack);
                 applyAnimMotion(poseStack, animState, ageInTicks);
                 renderProstheticPlaceholder(poseStack, bufferSource, packedLight, slot, state, animState, ageInTicks);
             }
@@ -215,8 +221,7 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
             applyOrganSubOffset(poseStack, slot);
             MountTransformManager.INSTANCE.applyItemOverride(poseStack, boneName, slot.name(), renderStack);
 
-            boolean mirrored = MountTransformManager.INSTANCE.isMirrored(boneName, slot.name(), renderStack);
-            if (!tryRenderGeoModel(poseStack, bufferSource, packedLight, renderStack, animState, ageInTicks, mirrored)) {
+            if (!tryRenderGeoModel(poseStack, bufferSource, packedLight, renderStack, cap, animState, ageInTicks, false)) {
                 applyAnimMotion(poseStack, animState, ageInTicks);
                 renderOrganPlaceholder(poseStack, bufferSource, packedLight, slot, mount, animState, ageInTicks);
             }
@@ -225,8 +230,102 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
     }
 
     /**
-     * Renders first-person arm/hand prosthetic and shoulder/forearm organ overlays
-     * on the true anatomical {@link HumanoidArm}.
+     * Renders upper-body prosthetic arms/hands and arm-mounted organs during a PlayerAnimator
+     * {@code FirstPersonMode.THIRD_PERSON_MODEL} render pass (where {@code LivingEntityRendererMixin}
+     * strips all non-{@code PlayerItemInHandLayer} layers).
+     */
+    public static void renderFirstPersonPassUpperBody(PoseStack poseStack,
+                                                      MultiBufferSource bufferSource,
+                                                      int packedLight,
+                                                      AbstractClientPlayer player,
+                                                      PlayerModel<AbstractClientPlayer> model,
+                                                      float ageInTicks,
+                                                      boolean showLeftArm,
+                                                      boolean showRightArm) {
+        if (player == null || player.isInvisible() || (!showLeftArm && !showRightArm)) {
+            return;
+        }
+        BodyModificationProvider.get(player).ifPresent(cap -> {
+            boolean slim = "slim".equals(player.getModelName());
+            for (ProstheticSlot slot : new ProstheticSlot[]{
+                    ProstheticSlot.LEFT_ARM, ProstheticSlot.LEFT_HAND,
+                    ProstheticSlot.RIGHT_ARM, ProstheticSlot.RIGHT_HAND
+            }) {
+                boolean isLeft = slot.getSide() == LimbSide.LEFT;
+                if ((isLeft && !showLeftArm) || (!isLeft && !showRightArm)) {
+                    continue;
+                }
+                LimbState state = cap.getLimbState(slot);
+                if (state.getTrackType() == LimbTrackType.NATIVE_FLESH && !state.isAmputated()) {
+                    continue;
+                }
+                if (state.isAmputated() && !cap.isShowAmputatedOverlay()) {
+                    continue;
+                }
+                String boneName = getBoneName(slot);
+                ModelPart bone = getModelPart(model, boneName);
+                if (bone == null) {
+                    continue;
+                }
+                ItemStack stack = state.getProstheticStack();
+                AnimState animState = evaluateLimbAnimState(player, cap, state);
+                boolean hideDistal = shouldHideBuiltInDistalSubBones(cap, slot);
+
+                poseStack.pushPose();
+                bone.translateAndRotate(poseStack);
+                if (hasResolvedGeoModel(stack)) {
+                    applyProstheticGeoTransform(poseStack, boneName, slot, stack, slim);
+                    tryRenderGeoModel(poseStack, bufferSource, packedLight, stack, cap, animState, ageInTicks, hideDistal);
+                } else {
+                    MountTransformManager.INSTANCE.applySlotDefault(poseStack, boneName);
+                    applyProstheticSubOffset(poseStack, slot);
+                    MountTransformManager.INSTANCE.applyItemOverride(poseStack, boneName, slot.name(), stack);
+                    applyAnimMotion(poseStack, animState, ageInTicks);
+                    renderProstheticPlaceholder(poseStack, bufferSource, packedLight, slot, state, animState, ageInTicks);
+                }
+                poseStack.popPose();
+            }
+
+            for (InterfaceSlot slot : new InterfaceSlot[]{
+                    InterfaceSlot.LEFT_SHOULDER, InterfaceSlot.LEFT_FOREARM,
+                    InterfaceSlot.RIGHT_SHOULDER, InterfaceSlot.RIGHT_FOREARM
+            }) {
+                boolean isLeft = slot == InterfaceSlot.LEFT_SHOULDER || slot == InterfaceSlot.LEFT_FOREARM;
+                if ((isLeft && !showLeftArm) || (!isLeft && !showRightArm)) {
+                    continue;
+                }
+                OrganMountState mount = cap.getOrganMount(slot);
+                if (!mount.hasInterface() && !mount.hasOrgan()) {
+                    continue;
+                }
+                String boneName = getBoneName(slot);
+                ModelPart bone = getModelPart(model, boneName);
+                if (bone == null) {
+                    continue;
+                }
+                ItemStack renderStack = mount.hasOrgan() ? mount.getOrganStack() : mount.getInterfaceStack();
+                LimbState parentLimb = slot.parentArmSlot() != null ? cap.getLimbState(slot.parentArmSlot()) : null;
+                AnimState animState = evaluateOrganAnimState(mount, parentLimb);
+
+                poseStack.pushPose();
+                bone.translateAndRotate(poseStack);
+                MountTransformManager.INSTANCE.applySlotDefault(poseStack, boneName);
+                applyOrganSubOffset(poseStack, slot);
+                MountTransformManager.INSTANCE.applyItemOverride(poseStack, boneName, slot.name(), renderStack);
+
+                if (!tryRenderGeoModel(poseStack, bufferSource, packedLight, renderStack, cap, animState, ageInTicks, false)) {
+                    applyAnimMotion(poseStack, animState, ageInTicks);
+                    renderOrganPlaceholder(poseStack, bufferSource, packedLight, slot, mount, animState, ageInTicks);
+                }
+                poseStack.popPose();
+            }
+        });
+    }
+
+    /**
+     * Renders first-person arm/hand prosthetic and forearm organ overlays
+     * on the true anatomical {@link HumanoidArm}, matching {@code PlayerRenderer.renderHand}
+     * resting shoulder pivot coordinates.
      */
     public static void renderFirstPersonArm(PoseStack poseStack,
                                             MultiBufferSource bufferSource,
@@ -235,6 +334,10 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
                                             HumanoidArm arm) {
         BodyModificationProvider.get(player).ifPresent(cap -> {
             float ageInTicks = player.tickCount + Minecraft.getInstance().getFrameTime();
+            boolean slim = "slim".equals(player.getModelName());
+            float shoulderPivotX = (arm == HumanoidArm.LEFT ? 5.0f : -5.0f) / 16.0f;
+            float shoulderPivotY = (slim ? 2.5f : 2.0f) / 16.0f;
+
             ProstheticSlot armSlot = arm == HumanoidArm.LEFT ? ProstheticSlot.LEFT_ARM : ProstheticSlot.RIGHT_ARM;
             ProstheticSlot handSlot = arm == HumanoidArm.LEFT ? ProstheticSlot.LEFT_HAND : ProstheticSlot.RIGHT_HAND;
             String boneName = arm == HumanoidArm.LEFT ? "leftArm" : "rightArm";
@@ -249,14 +352,17 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
                 }
                 ItemStack stack = state.getProstheticStack();
                 AnimState animState = evaluateLimbAnimState(player, cap, state);
+                boolean hideDistal = shouldHideBuiltInDistalSubBones(cap, slot);
 
                 poseStack.pushPose();
-                MountTransformManager.INSTANCE.applySlotDefault(poseStack, boneName);
-                applyProstheticSubOffset(poseStack, slot);
-                MountTransformManager.INSTANCE.applyItemOverride(poseStack, boneName, slot.name(), stack);
-
-                boolean mirrored = MountTransformManager.INSTANCE.isMirrored(boneName, slot.name(), stack);
-                if (!tryRenderGeoModel(poseStack, bufferSource, packedLight, stack, animState, ageInTicks, mirrored)) {
+                poseStack.translate(shoulderPivotX, shoulderPivotY, 0.0f);
+                if (hasResolvedGeoModel(stack)) {
+                    applyProstheticGeoTransform(poseStack, boneName, slot, stack, slim);
+                    tryRenderGeoModel(poseStack, bufferSource, packedLight, stack, cap, animState, ageInTicks, hideDistal);
+                } else {
+                    MountTransformManager.INSTANCE.applySlotDefault(poseStack, boneName);
+                    applyProstheticSubOffset(poseStack, slot);
+                    MountTransformManager.INSTANCE.applyItemOverride(poseStack, boneName, slot.name(), stack);
                     applyAnimMotion(poseStack, animState, ageInTicks);
                     renderProstheticPlaceholder(poseStack, bufferSource, packedLight, slot, state, animState, ageInTicks);
                 }
@@ -272,18 +378,67 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
                 AnimState animState = evaluateOrganAnimState(mount, cap.getLimbState(armSlot));
 
                 poseStack.pushPose();
+                poseStack.translate(shoulderPivotX, shoulderPivotY, 0.0f);
                 MountTransformManager.INSTANCE.applySlotDefault(poseStack, boneName);
                 applyOrganSubOffset(poseStack, forearmSlot);
                 MountTransformManager.INSTANCE.applyItemOverride(poseStack, boneName, forearmSlot.name(), renderStack);
 
-                boolean mirrored = MountTransformManager.INSTANCE.isMirrored(boneName, forearmSlot.name(), renderStack);
-                if (!tryRenderGeoModel(poseStack, bufferSource, packedLight, renderStack, animState, ageInTicks, mirrored)) {
+                if (!tryRenderGeoModel(poseStack, bufferSource, packedLight, renderStack, cap, animState, ageInTicks, false)) {
                     applyAnimMotion(poseStack, animState, ageInTicks);
                     renderOrganPlaceholder(poseStack, bufferSource, packedLight, forearmSlot, mount, animState, ageInTicks);
                 }
                 poseStack.popPose();
             }
         });
+    }
+
+    public static boolean hasResolvedGeoModel(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        ResourceLocation modelId = MountTransformManager.INSTANCE.resolveModelId(stack);
+        if (modelId == null) {
+            return false;
+        }
+        ResourceLocation geoLoc = new ResourceLocation(modelId.getNamespace(), "geo/" + modelId.getPath() + ".geo.json");
+        return GeckoLibCache.getBakedModels().get(geoLoc) != null;
+    }
+
+    private static void applyProstheticGeoTransform(PoseStack poseStack,
+                                                    String boneName,
+                                                    ProstheticSlot slot,
+                                                    ItemStack stack,
+                                                    boolean slim) {
+        if (slim && (slot.isArm() || slot.isHand())) {
+            poseStack.translate(slot.getSide() == LimbSide.LEFT ? -0.03125f : 0.03125f, 0.0f, 0.0f);
+        }
+        boolean mirrorSide = (slot.getSide() == LimbSide.LEFT)
+                ^ MountTransformManager.INSTANCE.isItemMirroredOnly(boneName, slot.name(), stack);
+        if (mirrorSide) {
+            poseStack.scale(-1.0f, 1.0f, 1.0f);
+        }
+        MountTransformManager.INSTANCE.applyItemOverrideWithoutMirror(poseStack, boneName, slot.name(), stack);
+    }
+
+    private static boolean shouldHideBuiltInDistalSubBones(IBodyModificationCapability cap, ProstheticSlot slot) {
+        if (cap == null || slot == null) {
+            return false;
+        }
+        if (slot.isArm()) {
+            ProstheticSlot childHand = slot == ProstheticSlot.LEFT_ARM
+                    ? ProstheticSlot.LEFT_HAND
+                    : ProstheticSlot.RIGHT_HAND;
+            LimbState handState = cap.getLimbState(childHand);
+            return handState.isAmputated() || handState.getTrackType() != LimbTrackType.NATIVE_FLESH;
+        }
+        if (slot.isLeg()) {
+            ProstheticSlot childFoot = slot == ProstheticSlot.LEFT_LEG
+                    ? ProstheticSlot.LEFT_FOOT
+                    : ProstheticSlot.RIGHT_FOOT;
+            LimbState footState = cap.getLimbState(childFoot);
+            return footState.isAmputated() || footState.getTrackType() != LimbTrackType.NATIVE_FLESH;
+        }
+        return false;
     }
 
     public static boolean hasFirstPersonProstheticOrAmputation(AbstractClientPlayer player, HumanoidArm arm) {
@@ -320,6 +475,13 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
                                                   LimbState state) {
         if (state.getTrackType() == LimbTrackType.MECH_PROSTHETIC
                 && state.getProstheticStack().is(ModTags.Items.MECH_TOOL_HANDS)) {
+            int localMining = ToolHandClientHelper.getLocalMiningAnimCode(player);
+            if (localMining == 2) {
+                return AnimState.WORK_SAW;
+            }
+            if (localMining == 1) {
+                return AnimState.WORK_DRILL;
+            }
             if (cap != null && cap.getToolHandAnimTicks() > 0) {
                 return switch (cap.getToolHandAnimState()) {
                     case 1 -> AnimState.WORK_DRILL;
@@ -330,16 +492,9 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
                     default -> AnimState.GEAR_IDLE;
                 };
             }
-            if (player != null && cap != null && PowerAndCoreLogic.getAvailableSU(player, cap) <= 0.0f) {
+            if (player != null && !ToolHandHandler.isToolHandActive(player)
+                    && cap != null && PowerAndCoreLogic.getAvailableSU(player, cap) <= 0.0f) {
                 return AnimState.UNPOWERED_LOCK;
-            }
-            Minecraft mc = Minecraft.getInstance();
-            if (player != null && player == mc.player && mc.gameMode != null && mc.gameMode.isDestroying()) {
-                if (mc.hitResult instanceof BlockHitResult bhr
-                        && player.level().getBlockState(bhr.getBlockPos()).is(BlockTags.LOGS)) {
-                    return AnimState.WORK_SAW;
-                }
-                return AnimState.WORK_DRILL;
             }
         }
         return evaluateLimbAnimState(state);
@@ -499,28 +654,30 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
                                              MultiBufferSource bufferSource,
                                              int packedLight,
                                              ItemStack stack,
+                                             IBodyModificationCapability cap,
                                              AnimState animState,
                                              float ageInTicks,
-                                             boolean mirrored) {
+                                             boolean hideDistalSubBones) {
         if (stack == null || stack.isEmpty()) {
             return false;
         }
-        ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
-        if (itemId == null) {
+        ResourceLocation modelId = MountTransformManager.INSTANCE.resolveModelId(stack);
+        if (modelId == null) {
             return false;
         }
         ResourceLocation geoLoc = new ResourceLocation(
-                itemId.getNamespace(),
-                "geo/" + itemId.getPath() + ".geo.json"
+                modelId.getNamespace(),
+                "geo/" + modelId.getPath() + ".geo.json"
         );
         BakedGeoModel baked = GeckoLibCache.getBakedModels().get(geoLoc);
         if (baked == null) {
             return false;
         }
 
+        ResourceLocation animId = MountTransformManager.INSTANCE.resolveAnimationId(stack);
         ResourceLocation animLoc = new ResourceLocation(
-                itemId.getNamespace(),
-                "animations/" + itemId.getPath() + ".animation.json"
+                animId.getNamespace(),
+                "animations/" + animId.getPath() + ".animation.json"
         );
         BakedAnimations bakedAnims = GeckoLibCache.getBakedAnimations().get(animLoc);
         Animation activeAnim = bakedAnims != null
@@ -533,12 +690,25 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
             for (BoneAnimation ba : activeAnim.boneAnimations()) {
                 boneAnimMap.put(ba.boneName(), ba);
             }
-            animTick = activeAnim.length() > 0.0 ? (ageInTicks % activeAnim.length()) : 0.0;
+            if (activeAnim.length() > 0.0) {
+                if (activeAnim.loopType() == Animation.LoopType.PLAY_ONCE
+                        || activeAnim.loopType() == Animation.LoopType.HOLD_ON_LAST_FRAME) {
+                    if (cap != null && cap.getToolHandAnimTicks() > 0) {
+                        double played = Math.max(0.0, (10 - cap.getToolHandAnimTicks()) + Minecraft.getInstance().getFrameTime());
+                        animTick = Math.min(activeAnim.length(), played);
+                    } else {
+                        animTick = activeAnim.length();
+                    }
+                } else {
+                    animTick = ageInTicks % activeAnim.length();
+                }
+            }
         }
 
+        ResourceLocation texId = MountTransformManager.INSTANCE.resolveTextureId(stack);
         ResourceLocation texLoc = new ResourceLocation(
-                itemId.getNamespace(),
-                "textures/geo/" + itemId.getPath() + ".png"
+                texId.getNamespace(),
+                "textures/geo/" + texId.getPath() + ".png"
         );
         boolean texExists = GEO_AVAILABILITY_CACHE.computeIfAbsent(
                 texLoc,
@@ -560,12 +730,12 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
         poseStack.scale(1.0F, -1.0F, 1.0F);
         for (GeoBone bone : baked.topLevelBones()) {
             renderGeoBone(poseStack, bone, buffer, packedLight, OverlayTexture.NO_OVERLAY,
-                    boneAnimMap, animTick, tint[0], tint[1], tint[2]);
+                    boneAnimMap, animTick, tint[0], tint[1], tint[2], hideDistalSubBones);
         }
 
         ResourceLocation glowLoc = new ResourceLocation(
-                itemId.getNamespace(),
-                "textures/geo/" + itemId.getPath() + "_glowmask.png"
+                texId.getNamespace(),
+                "textures/geo/" + texId.getPath() + "_glowmask.png"
         );
         boolean glowExists = GEO_AVAILABILITY_CACHE.computeIfAbsent(
                 glowLoc,
@@ -575,7 +745,7 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
             VertexConsumer glowBuffer = bufferSource.getBuffer(EmissiveRenderTypes.glowmaskNoCull(glowLoc));
             for (GeoBone bone : baked.topLevelBones()) {
                 renderGeoBone(poseStack, bone, glowBuffer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
-                        boneAnimMap, animTick, 1.0f, 1.0f, 1.0f);
+                        boneAnimMap, animTick, 1.0f, 1.0f, 1.0f, hideDistalSubBones);
             }
         }
         poseStack.popPose();
@@ -603,6 +773,10 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
                 return new float[]{r, g, b};
             }
         }
+        float[] configured = MountTransformManager.INSTANCE.resolveConfiguredTint(stack);
+        if (configured != null) {
+            return configured;
+        }
         return new float[]{1.0f, 1.0f, 1.0f};
     }
 
@@ -613,8 +787,12 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
                                       int packedOverlay,
                                       Map<String, BoneAnimation> boneAnimMap,
                                       double animTick,
-                                      float r, float g, float b) {
+                                      float r, float g, float b,
+                                      boolean hideDistalSubBones) {
         if (bone.isHidden() || Boolean.TRUE.equals(bone.shouldNeverRender())) {
+            return;
+        }
+        if (hideDistalSubBones && ("bio_hand".equals(bone.getName()) || "foot_base".equals(bone.getName()))) {
             return;
         }
         BoneSnapshot snap = bone.getInitialSnapshot();
@@ -633,7 +811,7 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
                 }
                 for (GeoBone child : bone.getChildBones()) {
                     renderGeoBone(poseStack, child, buffer, packedLight, packedOverlay,
-                            boneAnimMap, animTick, r, g, b);
+                            boneAnimMap, animTick, r, g, b, hideDistalSubBones);
                 }
             }
             poseStack.popPose();

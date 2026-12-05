@@ -14,7 +14,11 @@
   "client": [
     "BodyHealthScreenMixin",
     "MinecraftOutlineMixin",
-    "EntityOutlineColorMixin"
+    "EntityOutlineColorMixin",
+    "FirstPersonHandMixin",
+    "PlayerItemInHandLayerMixin",
+    "ItemInHandLayerFirstPersonMixin",
+    "HumanoidModelToolHandMixin"
   ],
   "injectors": {
     "defaultRequire": 1

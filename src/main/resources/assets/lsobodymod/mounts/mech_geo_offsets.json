@@ -1,284 +1,219 @@
 {
   "items": {
     "lsobodymod:mech_drive_shaft_arm": {
-      "offset": [
-        0.0,
-        -0.125,
-        0.0
-      ]
+      "offset": [0.0, 0.0, 0.0]
     },
     "lsobodymod:crafted_prosthetic_arm": {
-      "offset": [
-        0.0,
-        -0.125,
-        0.0
-      ]
+      "offset": [0.0, 0.0, 0.0]
     },
     "lsobodymod:mech_prosthetic_arm": {
-      "offset": [
-        0.0,
-        -0.125,
-        0.0
-      ]
+      "offset": [0.0, 0.0, 0.0]
     },
     "lsobodymod:mech_tool_hand": {
-      "offset": [
-        0.0,
-        -0.5,
-        0.0
-      ]
+      "offset": [0.0, 0.0, 0.0]
     },
     "lsobodymod:crafted_prosthetic_hand": {
-      "offset": [
-        0.0,
-        -0.5,
-        0.0
-      ]
+      "offset": [0.0, 0.0, 0.0]
     },
     "lsobodymod:mech_prosthetic_hand": {
-      "offset": [
-        0.0,
-        -0.5,
-        0.0
-      ]
+      "offset": [0.0, 0.0, 0.0]
+    },
+    "lsobodymod:crafted_prosthetic_leg": {
+      "offset": [0.0, 0.0, 0.0]
+    },
+    "lsobodymod:mech_prosthetic_leg": {
+      "offset": [0.0, 0.0, 0.0]
     },
     "lsobodymod:crafted_prosthetic_foot": {
-      "offset": [
-        0.0,
-        -0.375,
-        0.0
-      ]
+      "offset": [0.0, 0.0, 0.0]
     },
     "lsobodymod:mech_prosthetic_foot": {
-      "offset": [
-        0.0,
-        -0.375,
-        0.0
-      ]
+      "offset": [0.0, 0.0, 0.0]
     },
     "lsobodymod:mech_puppet_core": {
-      "offset": [
-        0.0,
-        -0.25,
-        0.15
-      ]
+      "offset": [0.0, -0.25, 0.15]
     },
     "lsobodymod:mech_core_primary": {
-      "offset": [
-        0.0,
-        -0.25,
-        0.15
-      ]
+      "offset": [0.0, -0.25, 0.15]
     },
     "lsobodymod:mech_eye_visor": {
-      "offset": [
-        0.0,
-        0.375,
-        0.25
-      ]
+      "offset": [0.0, 0.375, 0.25]
     },
     "lsobodymod:mech_back_capacitor": {
-      "offset": [
-        0.0,
-        -0.375,
-        -0.18
-      ]
+      "offset": [0.0, -0.375, -0.18]
     },
     "lsobodymod:furnace_core": {
-      "offset": [
-        0.0,
-        -0.25,
-        0.15
-      ]
+      "offset": [0.0, -0.25, 0.15],
+      "model": "lsobodymod:mech_core_primary",
+      "animation": "lsobodymod:mech_core_primary",
+      "texture": "lsobodymod:mech_core_primary",
+      "tint": [1.0, 0.65, 0.35]
     },
     "lsobodymod:pneumatic_core": {
-      "offset": [
-        0.0,
-        -0.25,
-        0.15
-      ]
+      "offset": [0.0, -0.25, 0.15],
+      "model": "lsobodymod:mech_core_primary",
+      "animation": "lsobodymod:mech_core_primary",
+      "texture": "lsobodymod:mech_core_primary",
+      "tint": [0.88, 0.78, 0.45]
     },
     "lsobodymod:side_furnace_core": {
-      "offset": [
-        0.0,
-        -0.25,
-        0.15
-      ]
+      "offset": [0.0, -0.25, 0.15],
+      "model": "lsobodymod:mech_core_secondary",
+      "animation": "lsobodymod:mech_core_secondary",
+      "texture": "lsobodymod:mech_core_secondary",
+      "tint": [1.0, 0.62, 0.32]
     },
     "lsobodymod:copper_fluid_sac": {
-      "offset": [
-        0.0,
-        -0.25,
-        0.15
-      ]
+      "offset": [0.0, -0.25, 0.15],
+      "model": "lsobodymod:mech_core_secondary",
+      "animation": "lsobodymod:mech_core_secondary",
+      "texture": "lsobodymod:mech_core_secondary",
+      "tint": [0.88, 0.56, 0.34]
     },
     "lsobodymod:high_pressure_air_tank": {
-      "offset": [
-        0.0,
-        -0.375,
-        -0.18
-      ]
+      "offset": [0.0, -0.375, -0.18],
+      "model": "lsobodymod:mech_back_capacitor",
+      "animation": "lsobodymod:mech_back_capacitor",
+      "texture": "lsobodymod:mech_back_capacitor",
+      "tint": [0.85, 0.68, 0.42]
     },
     "lsobodymod:andesite_mech_arm": {
-      "offset": [
-        0.0,
-        -0.125,
-        0.0
-      ]
+      "offset": [0.0, 0.0, 0.0],
+      "model": "lsobodymod:crafted_prosthetic_arm",
+      "animation": "lsobodymod:crafted_prosthetic_arm",
+      "texture": "lsobodymod:crafted_prosthetic_arm",
+      "tint": [0.68, 0.72, 0.67]
     },
     "lsobodymod:brass_mech_arm": {
-      "offset": [
-        0.0,
-        -0.125,
-        0.0
-      ]
+      "offset": [0.0, 0.0, 0.0],
+      "model": "lsobodymod:mech_prosthetic_arm",
+      "animation": "lsobodymod:mech_prosthetic_arm",
+      "texture": "lsobodymod:mech_prosthetic_arm",
+      "tint": [0.95, 0.78, 0.36]
     },
     "lsobodymod:pneumatic_leap_leg": {
-      "offset": [
-        0.0,
-        0.0,
-        0.0
-      ]
+      "offset": [0.0, 0.0, 0.0],
+      "model": "lsobodymod:mech_prosthetic_leg",
+      "animation": "lsobodymod:mech_prosthetic_leg",
+      "texture": "lsobodymod:mech_prosthetic_leg",
+      "tint": [0.82, 0.76, 0.58]
     },
     "lsobodymod:anchored_heavy_foot": {
-      "offset": [
-        0.0,
-        -0.375,
-        0.0
-      ]
+      "offset": [0.0, 0.0, 0.0],
+      "model": "lsobodymod:mech_prosthetic_foot",
+      "animation": "lsobodymod:mech_prosthetic_foot",
+      "texture": "lsobodymod:mech_prosthetic_foot",
+      "tint": [0.52, 0.52, 0.56]
     },
     "lsobodymod:fluid_turbine_foot": {
-      "offset": [
-        0.0,
-        -0.375,
-        0.0
-      ]
+      "offset": [0.0, 0.0, 0.0],
+      "model": "lsobodymod:crafted_prosthetic_foot",
+      "animation": "lsobodymod:crafted_prosthetic_foot",
+      "texture": "lsobodymod:crafted_prosthetic_foot",
+      "tint": [0.78, 0.56, 0.36]
     },
     "lsobodymod:shear_buffer_pin": {
-      "offset": [
-        0.0,
-        0.0,
-        0.0
-      ]
+      "offset": [0.0, 0.0, 0.0]
     },
     "lsobodymod:shoulder_exhaust_vent": {
-      "offset": [
-        0.0,
-        0.0,
-        0.0
-      ]
+      "offset": [0.0, 0.0, 0.0]
     },
     "lsobodymod:shoulder_rivet_gun": {
-      "offset": [
-        0.0,
-        0.0,
-        0.0
-      ]
+      "offset": [0.0, 0.0, 0.0]
     },
     "lsobodymod:flywheel_accumulator": {
-      "offset": [
-        0.0,
-        -0.375,
-        -0.18
-      ]
+      "offset": [0.0, -0.375, -0.18],
+      "model": "lsobodymod:mech_back_capacitor",
+      "animation": "lsobodymod:mech_back_capacitor",
+      "texture": "lsobodymod:mech_back_capacitor",
+      "tint": [0.95, 0.80, 0.38]
     },
     "lsobodymod:slag_spitter_sac": {
-      "offset": [
-        0.0,
-        -0.25,
-        0.15
-      ]
+      "offset": [0.0, -0.25, 0.15]
     },
     "lsobodymod:waterjet_nozzle": {
-      "offset": [
-        0.0,
-        0.0,
-        0.0
-      ]
+      "offset": [0.0, 0.0, 0.0]
     },
     "lsobodymod:telescopic_mech_hand": {
-      "offset": [
-        0.0,
-        -0.5,
-        0.0
-      ]
+      "offset": [0.0, 0.0, 0.0],
+      "model": "lsobodymod:mech_prosthetic_hand",
+      "animation": "lsobodymod:mech_prosthetic_hand",
+      "texture": "lsobodymod:mech_prosthetic_hand",
+      "tint": [0.85, 0.82, 0.65]
     },
     "lsobodymod:pile_bunker_fist": {
-      "offset": [
-        0.0,
-        -0.5,
-        0.0
-      ]
+      "offset": [0.0, 0.0, 0.0],
+      "scale": [1.12, 1.12, 1.12],
+      "model": "lsobodymod:mech_prosthetic_hand",
+      "animation": "lsobodymod:mech_prosthetic_hand",
+      "texture": "lsobodymod:mech_prosthetic_hand",
+      "tint": [0.58, 0.52, 0.48]
     },
     "lsobodymod:crusher_saw_claw": {
-      "offset": [
-        0.0,
-        -0.5,
-        0.0
-      ]
+      "offset": [0.0, 0.0, 0.0],
+      "model": "lsobodymod:mech_tool_hand",
+      "animation": "lsobodymod:mech_tool_hand",
+      "texture": "lsobodymod:mech_tool_hand",
+      "tint": [0.92, 0.52, 0.42]
     },
     "lsobodymod:pneumatic_grenade_hand": {
-      "offset": [
-        0.0,
-        -0.5,
-        0.0
-      ]
+      "offset": [0.0, 0.0, 0.0],
+      "model": "lsobodymod:mech_prosthetic_hand",
+      "animation": "lsobodymod:mech_prosthetic_hand",
+      "texture": "lsobodymod:mech_prosthetic_hand",
+      "tint": [0.76, 0.66, 0.48]
     },
     "lsobodymod:electric_drive_core": {
-      "offset": [
-        0.0,
-        -0.25,
-        0.15
-      ]
+      "offset": [0.0, -0.25, 0.15],
+      "model": "lsobodymod:mech_core_primary",
+      "animation": "lsobodymod:mech_core_primary",
+      "texture": "lsobodymod:mech_core_primary",
+      "tint": [0.55, 0.88, 1.0]
     },
     "lsobodymod:soul_electric_sub_core": {
-      "offset": [
-        0.0,
-        -0.25,
-        0.15
-      ]
+      "offset": [0.0, -0.25, 0.15],
+      "model": "lsobodymod:mech_core_secondary",
+      "animation": "lsobodymod:mech_core_secondary",
+      "texture": "lsobodymod:mech_core_secondary",
+      "tint": [0.48, 0.92, 0.88]
     },
     "lsobodymod:overclocked_tool_hand": {
-      "offset": [
-        0.0,
-        -0.5,
-        0.0
-      ]
+      "offset": [0.0, 0.0, 0.0],
+      "model": "lsobodymod:mech_tool_hand",
+      "animation": "lsobodymod:mech_tool_hand",
+      "texture": "lsobodymod:mech_tool_hand",
+      "tint": [0.72, 0.92, 1.0]
     },
     "lsobodymod:railgun_arc_claw": {
-      "offset": [
-        0.0,
-        -0.5,
-        0.0
-      ]
+      "offset": [0.0, 0.0, 0.0],
+      "model": "lsobodymod:alien_claw_hand",
+      "animation": "lsobodymod:alien_claw_hand",
+      "texture": "lsobodymod:mech_prosthetic_hand",
+      "tint": [0.55, 0.88, 1.0]
     },
     "lsobodymod:electric_exoskeleton_leg": {
-      "offset": [
-        0.0,
-        0.0,
-        0.0
-      ]
+      "offset": [0.0, 0.0, 0.0],
+      "model": "lsobodymod:mech_prosthetic_leg",
+      "animation": "lsobodymod:mech_prosthetic_leg",
+      "texture": "lsobodymod:mech_prosthetic_leg",
+      "tint": [0.65, 0.88, 1.0]
     },
     "lsobodymod:forearm_tesla_coil": {
-      "offset": [
-        0.0,
-        0.0,
-        0.0
-      ]
+      "offset": [0.0, 0.0, 0.0]
     },
     "lsobodymod:soul_overload_capacitor": {
-      "offset": [
-        0.0,
-        -0.25,
-        0.15
-      ]
+      "offset": [0.0, -0.25, 0.15],
+      "model": "lsobodymod:mech_core_secondary",
+      "animation": "lsobodymod:mech_core_secondary",
+      "texture": "lsobodymod:mech_core_secondary",
+      "tint": [0.45, 0.82, 1.0]
     },
     "lsobodymod:tactical_scanner_visor": {
-      "offset": [
-        0.0,
-        0.375,
-        0.25
-      ]
+      "offset": [0.0, 0.375, 0.25],
+      "model": "lsobodymod:mech_eye_visor",
+      "animation": "lsobodymod:mech_eye_visor",
+      "texture": "lsobodymod:mech_eye_visor",
+      "tint": [0.55, 0.95, 0.85]
     }
   }
 }

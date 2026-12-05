@@ -46,8 +46,11 @@ import java.util.Set;
  */
 @Mod.EventBusSubscriber(modid = LSOBodyMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ToolHandHandler {
-    private static final int MAX_TREE_LOGS = 64;
-    private static final int MAX_TREE_HORIZONTAL_RADIUS = 4;
+    private static final int MAX_TREE_LOGS = 192;
+    private static final int MAX_TREE_HORIZONTAL_RADIUS = 12;
+    private static final int OVERCLOCKED_TREE_HORIZONTAL_RADIUS = 16;
+    private static final int MAX_TREE_BELOW_ORIGIN = 3;
+    private static final int MAX_TREE_ABOVE_ORIGIN = 48;
     private static final ThreadLocal<Boolean> FELLING_IN_PROGRESS = ThreadLocal.withInitial(() -> false);
 
     private ToolHandHandler() {
@@ -157,33 +160,38 @@ public final class ToolHandHandler {
             return;
         }
         boolean overclocked = isOverclockedToolHandActive(player);
-        if (overclocked) {
-            BodyModificationProvider.get(player).ifPresent(cap -> {
-                if (cap.getFeBuffer() >= 3) {
-                    cap.setFeBuffer(cap.getFeBuffer() - 3);
-                }
-            });
-        }
-        if (!event.getState().is(BlockTags.LOGS)) {
+        boolean isLog = event.getState().is(BlockTags.LOGS);
+        BodyModificationProvider.get(player).ifPresent(cap -> {
+            if (overclocked && cap.getFeBuffer() >= 3) {
+                cap.setFeBuffer(cap.getFeBuffer() - 3);
+            }
+            int targetAnim = isLog ? 2 : 1;
+            cap.setToolHandAnimState(targetAnim);
+            cap.setToolHandAnimTicks(8);
+        });
+        if (!isLog) {
             return;
         }
 
+        int maxLogs = overclocked ? MAX_TREE_LOGS * 2 : MAX_TREE_LOGS;
+        int maxHorizontalRadius = overclocked ? OVERCLOCKED_TREE_HORIZONTAL_RADIUS : MAX_TREE_HORIZONTAL_RADIUS;
         FELLING_IN_PROGRESS.set(true);
         try {
-            fellConnectedLogs(serverLevel, event.getPos(), player, overclocked ? MAX_TREE_LOGS * 2 : MAX_TREE_LOGS);
+            fellConnectedLogs(serverLevel, event.getPos(), player, maxLogs, maxHorizontalRadius);
         } finally {
             FELLING_IN_PROGRESS.set(false);
         }
     }
 
-    private static void fellConnectedLogs(ServerLevel level, BlockPos origin, Player player, int maxLogs) {
+    private static void fellConnectedLogs(ServerLevel level, BlockPos origin, Player player,
+                                          int maxLogs, int maxHorizontalRadius) {
         Queue<BlockPos> queue = new ArrayDeque<>();
         Set<BlockPos> visited = new HashSet<>();
         List<BlockPos> candidates = new ArrayList<>();
         visited.add(origin);
 
         boolean hasNaturalLeaf = hasAdjacentNaturalLeaf(level, origin);
-        enqueueNeighborLogs(level, origin, origin, queue, visited);
+        enqueueNeighborLogs(level, origin, origin, maxHorizontalRadius, queue, visited);
 
         while (!queue.isEmpty() && candidates.size() < maxLogs) {
             BlockPos pos = queue.poll();
@@ -195,13 +203,14 @@ public final class ToolHandHandler {
             if (!hasNaturalLeaf && hasAdjacentNaturalLeaf(level, pos)) {
                 hasNaturalLeaf = true;
             }
-            enqueueNeighborLogs(level, origin, pos, queue, visited);
+            enqueueNeighborLogs(level, origin, pos, maxHorizontalRadius, queue, visited);
         }
 
         if (!hasNaturalLeaf) {
             return;
         }
 
+        candidates.sort((a, b) -> Integer.compare(b.getY(), a.getY()));
         for (BlockPos pos : candidates) {
             if (!level.getBlockState(pos).is(BlockTags.LOGS)) {
                 continue;
@@ -215,9 +224,9 @@ public final class ToolHandHandler {
     }
 
     private static boolean hasAdjacentNaturalLeaf(Level level, BlockPos center) {
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dy = -1; dy <= 1; dy++) {
-                for (int dz = -1; dz <= 1; dz++) {
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dy = -2; dy <= 2; dy++) {
+                for (int dz = -2; dz <= 2; dz++) {
                     if (dx == 0 && dy == 0 && dz == 0) {
                         continue;
                     }
@@ -233,7 +242,7 @@ public final class ToolHandHandler {
     }
 
     private static void enqueueNeighborLogs(Level level, BlockPos origin, BlockPos center,
-                                            Queue<BlockPos> queue, Set<BlockPos> visited) {
+                                            int maxHorizontalRadius, Queue<BlockPos> queue, Set<BlockPos> visited) {
         for (int dx = -1; dx <= 1; dx++) {
             for (int dy = -1; dy <= 1; dy++) {
                 for (int dz = -1; dz <= 1; dz++) {
@@ -241,9 +250,10 @@ public final class ToolHandHandler {
                         continue;
                     }
                     BlockPos next = center.offset(dx, dy, dz);
-                    if (next.getY() < origin.getY()
-                            || Math.abs(next.getX() - origin.getX()) > MAX_TREE_HORIZONTAL_RADIUS
-                            || Math.abs(next.getZ() - origin.getZ()) > MAX_TREE_HORIZONTAL_RADIUS) {
+                    if (next.getY() < origin.getY() - MAX_TREE_BELOW_ORIGIN
+                            || next.getY() > origin.getY() + MAX_TREE_ABOVE_ORIGIN
+                            || Math.abs(next.getX() - origin.getX()) > maxHorizontalRadius
+                            || Math.abs(next.getZ() - origin.getZ()) > maxHorizontalRadius) {
                         continue;
                     }
                     if (visited.add(next) && level.getBlockState(next).is(BlockTags.LOGS)) {
@@ -277,7 +287,7 @@ public final class ToolHandHandler {
 
         if (player.level().isClientSide()) {
             if (!CreateIntegrationBridge.findSingleSlotRecipes(mainStack, player.level()).isEmpty()) {
-                event.setCancellationResult(InteractionResult.SUCCESS);
+                event.setCancellationResult(InteractionResult.CONSUME);
                 event.setCanceled(true);
             }
             return;
@@ -329,7 +339,7 @@ public final class ToolHandHandler {
                 cap.setDirty(false);
             }
         }
-        event.setCancellationResult(InteractionResult.SUCCESS);
+        event.setCancellationResult(InteractionResult.CONSUME);
         event.setCanceled(true);
     }
 }

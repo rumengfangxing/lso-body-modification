@@ -11,7 +11,6 @@ import com.lsobodymod.logic.BioOrganHandler;
 import com.lsobodymod.logic.GrowthFormulaHelper;
 import com.lsobodymod.logic.UpperLimbWeaponHandler;
 import com.lsobodymod.registry.ModAttributes;
-import com.lsobodymod.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -161,7 +160,7 @@ public class AlienClawHandItem extends Item implements IAlienHandWeapon {
         serverLevel.playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(),
                 SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.9f, 0.75f);
 
-        serverPlayer.getCooldowns().addCooldown(ModItems.BOUND_ALIEN_HAND.get(), POUNCE_COOLDOWN_TICKS);
+        serverPlayer.getCooldowns().addCooldown(boundStack.getItem(), POUNCE_COOLDOWN_TICKS);
         return InteractionResultHolder.sidedSuccess(boundStack, false);
     }
 

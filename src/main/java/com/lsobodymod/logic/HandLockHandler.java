@@ -17,6 +17,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.item.ItemTossEvent;
@@ -306,16 +307,19 @@ public final class HandLockHandler {
         boolean expectedCustomName = sourceProsthetic != null && sourceProsthetic.hasCustomHoverName();
         Component expectedHoverName = expectedCustomName ? sourceProsthetic.getHoverName() : null;
 
+        Item expectedProxy = BoundAlienHandItem.resolveBoundProxyItem(sourceProsthetic);
+
         if (BoundAlienHandItem.isBoundAlienHand(currentOffhand)) {
             CompoundTag tag = currentOffhand.getTag();
             String currentSide = tag != null ? tag.getString(BoundAlienHandItem.TAG_SOURCE_SIDE) : "";
             String currentSourceItem = tag != null ? tag.getString(BoundAlienHandItem.TAG_SOURCE_ITEM) : "";
+            boolean sameProxy = currentOffhand.is(expectedProxy);
             boolean sameSide = side.name().equals(currentSide);
             boolean sameItem = expectedSourceItem.equals(currentSourceItem);
             boolean sameName = expectedCustomName
                     ? (currentOffhand.hasCustomHoverName() && expectedHoverName.equals(currentOffhand.getHoverName()))
                     : !currentOffhand.hasCustomHoverName();
-            if (sameSide && sameItem && sameName) {
+            if (sameProxy && sameSide && sameItem && sameName) {
                 return false;
             }
         } else if (!currentOffhand.isEmpty()) {

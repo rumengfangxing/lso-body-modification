@@ -46,6 +46,21 @@ public final class ModItems {
             () -> new BoundAlienHandItem(new Item.Properties().stacksTo(1).fireResistant())
     );
 
+    public static final RegistryObject<Item> BOUND_HEAVY_FIST = LSOBodyMod.ITEMS.register(
+            "bound_heavy_fist",
+            () -> new BoundAlienHandItem(new Item.Properties().stacksTo(1).fireResistant())
+    );
+
+    public static final RegistryObject<Item> BOUND_SAW_CLEAVER = LSOBodyMod.ITEMS.register(
+            "bound_saw_cleaver",
+            () -> new BoundAlienHandItem(new Item.Properties().stacksTo(1).fireResistant())
+    );
+
+    public static final RegistryObject<Item> BOUND_MECH_TOOL = LSOBodyMod.ITEMS.register(
+            "bound_mech_tool",
+            () -> new BoundAlienHandItem(new Item.Properties().stacksTo(1).fireResistant())
+    );
+
     public static final RegistryObject<Item> NATIVE_ARM = LSOBodyMod.ITEMS.register(
             "native_arm",
             () -> new Item(new Item.Properties().stacksTo(1))

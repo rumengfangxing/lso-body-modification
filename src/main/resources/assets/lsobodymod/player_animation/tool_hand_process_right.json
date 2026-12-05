@@ -9,25 +9,17 @@
           "rotation": {
             "0.0": {
               "vector": [
-                -55,
-                25,
-                -10
+                -62,
+                26,
+                -12
               ],
               "easing": "easeInOutSine"
             },
-            "0.25": {
+            "0.55": {
               "vector": [
-                -70,
-                32,
-                -18
-              ],
-              "easing": "easeInOutSine"
-            },
-            "0.5": {
-              "vector": [
-                -55,
-                25,
-                -10
+                -62,
+                26,
+                -12
               ],
               "easing": "easeInOutSine"
             }
@@ -35,25 +27,55 @@
           "position": {
             "0.0": {
               "vector": [
-                1,
-                -1,
-                -2
+                0,
+                0,
+                0
               ],
               "easing": "easeInOutSine"
             },
-            "0.25": {
+            "0.55": {
               "vector": [
-                2,
-                -2,
-                -3
+                0,
+                0,
+                0
+              ],
+              "easing": "easeInOutSine"
+            }
+          }
+        },
+        "left_arm": {
+          "rotation": {
+            "0.0": {
+              "vector": [
+                -48,
+                28,
+                -6
               ],
               "easing": "easeInOutSine"
             },
-            "0.5": {
+            "0.55": {
               "vector": [
-                1,
-                -1,
-                -2
+                -48,
+                28,
+                -6
+              ],
+              "easing": "easeInOutSine"
+            }
+          },
+          "position": {
+            "0.0": {
+              "vector": [
+                0,
+                0,
+                0
+              ],
+              "easing": "easeInOutSine"
+            },
+            "0.55": {
+              "vector": [
+                0,
+                0,
+                0
               ],
               "easing": "easeInOutSine"
             }

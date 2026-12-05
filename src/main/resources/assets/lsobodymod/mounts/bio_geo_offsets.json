@@ -5,19 +5,23 @@
       "scale": [0.9, 0.9, 0.9]
     },
     "lsobodymod:bio_prosthetic_arm": {
-      "offset": [0.0, -0.125, 0.0]
+      "offset": [0.0, 0.0, 0.0]
     },
     "lsobodymod:bio_prosthetic_hand": {
-      "offset": [0.0, -0.5, 0.0]
+      "offset": [0.0, 0.0, 0.0],
+      "model": "lsobodymod:crafted_prosthetic_hand",
+      "animation": "lsobodymod:crafted_prosthetic_hand",
+      "texture": "lsobodymod:bio_prosthetic_arm",
+      "tint": [0.82, 0.52, 0.58]
     },
     "lsobodymod:alien_claw_hand": {
-      "offset": [0.0, -0.5, 0.0]
+      "offset": [0.0, 0.0, 0.0]
     },
     "lsobodymod:bio_prosthetic_leg": {
       "offset": [0.0, 0.0, 0.0]
     },
     "lsobodymod:bio_prosthetic_foot": {
-      "offset": [0.0, -0.375, 0.0]
+      "offset": [0.0, 0.0, 0.0]
     },
     "lsobodymod:infection_core": {
       "offset": [0.0, -0.25, 0.15],
