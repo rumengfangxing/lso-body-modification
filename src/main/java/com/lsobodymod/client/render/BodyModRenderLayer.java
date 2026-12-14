@@ -1,7 +1,9 @@
 package com.lsobodymod.client.render;
 
 import com.lsobodymod.LSOBodyMod;
+import com.lsobodymod.api.BodyModApi;
 import com.lsobodymod.api.IBodyModificationCapability;
+import com.lsobodymod.api.IBodyPartRenderSpec;
 import com.lsobodymod.api.InterfaceSlot;
 import com.lsobodymod.api.LimbSide;
 import com.lsobodymod.api.LimbState;
@@ -168,6 +170,9 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
             if (state.isAmputated() && !cap.isShowAmputatedOverlay()) {
                 continue;
             }
+            if (!state.isAmputated() && cap.isSlotVanityHidden(slot)) {
+                continue;
+            }
             String boneName = getBoneName(slot);
             ModelPart bone = getModelPart(model, boneName);
             if (bone == null) {
@@ -203,6 +208,9 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
         for (InterfaceSlot slot : InterfaceSlot.values()) {
             OrganMountState mount = cap.getOrganMount(slot);
             if (!mount.hasInterface() && !mount.hasOrgan()) {
+                continue;
+            }
+            if (slot.parentArmSlot() != null && cap.isSlotVanityHidden(slot.parentArmSlot())) {
                 continue;
             }
             String boneName = getBoneName(slot);
@@ -262,6 +270,9 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
                 if (state.isAmputated() && !cap.isShowAmputatedOverlay()) {
                     continue;
                 }
+                if (!state.isAmputated() && cap.isSlotVanityHidden(slot)) {
+                    continue;
+                }
                 String boneName = getBoneName(slot);
                 ModelPart bone = getModelPart(model, boneName);
                 if (bone == null) {
@@ -296,6 +307,9 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
                 }
                 OrganMountState mount = cap.getOrganMount(slot);
                 if (!mount.hasInterface() && !mount.hasOrgan()) {
+                    continue;
+                }
+                if (slot.parentArmSlot() != null && cap.isSlotVanityHidden(slot.parentArmSlot())) {
                     continue;
                 }
                 String boneName = getBoneName(slot);
@@ -350,6 +364,9 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
                 if (state.isAmputated() && !cap.isShowAmputatedOverlay()) {
                     continue;
                 }
+                if (!state.isAmputated() && cap.isSlotVanityHidden(slot)) {
+                    continue;
+                }
                 ItemStack stack = state.getProstheticStack();
                 AnimState animState = evaluateLimbAnimState(player, cap, state);
                 boolean hideDistal = shouldHideBuiltInDistalSubBones(cap, slot);
@@ -373,7 +390,7 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
                     ? InterfaceSlot.LEFT_FOREARM
                     : InterfaceSlot.RIGHT_FOREARM;
             OrganMountState mount = cap.getOrganMount(forearmSlot);
-            if (mount.hasInterface() || mount.hasOrgan()) {
+            if ((mount.hasInterface() || mount.hasOrgan()) && !cap.isSlotVanityHidden(armSlot)) {
                 ItemStack renderStack = mount.hasOrgan() ? mount.getOrganStack() : mount.getInterfaceStack();
                 AnimState animState = evaluateOrganAnimState(mount, cap.getLimbState(armSlot));
 
@@ -395,6 +412,10 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
     public static boolean hasResolvedGeoModel(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return false;
+        }
+        IBodyPartRenderSpec apiSpec = BodyModApi.getRenderSpec(stack);
+        if (apiSpec != null && apiSpec.geoModel() != null) {
+            return GeckoLibCache.getBakedModels().get(apiSpec.geoModel()) != null;
         }
         ResourceLocation modelId = MountTransformManager.INSTANCE.resolveModelId(stack);
         if (modelId == null) {
@@ -661,25 +682,45 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
         if (stack == null || stack.isEmpty()) {
             return false;
         }
-        ResourceLocation modelId = MountTransformManager.INSTANCE.resolveModelId(stack);
-        if (modelId == null) {
-            return false;
+        IBodyPartRenderSpec apiSpec = BodyModApi.getRenderSpec(stack);
+        ResourceLocation geoLoc;
+        ResourceLocation animLoc;
+        ResourceLocation texLoc;
+        ResourceLocation glowLoc;
+        if (apiSpec != null && apiSpec.geoModel() != null) {
+            geoLoc = apiSpec.geoModel();
+            animLoc = apiSpec.animationFile();
+            texLoc = apiSpec.texture() != null ? apiSpec.texture() : WHITE_TEXTURE;
+            glowLoc = apiSpec.glowmaskTexture();
+        } else {
+            ResourceLocation modelId = MountTransformManager.INSTANCE.resolveModelId(stack);
+            if (modelId == null) {
+                return false;
+            }
+            geoLoc = new ResourceLocation(
+                    modelId.getNamespace(),
+                    "geo/" + modelId.getPath() + ".geo.json"
+            );
+            ResourceLocation animId = MountTransformManager.INSTANCE.resolveAnimationId(stack);
+            animLoc = new ResourceLocation(
+                    animId.getNamespace(),
+                    "animations/" + animId.getPath() + ".animation.json"
+            );
+            ResourceLocation texId = MountTransformManager.INSTANCE.resolveTextureId(stack);
+            texLoc = new ResourceLocation(
+                    texId.getNamespace(),
+                    "textures/geo/" + texId.getPath() + ".png"
+            );
+            glowLoc = new ResourceLocation(
+                    texId.getNamespace(),
+                    "textures/geo/" + texId.getPath() + "_glowmask.png"
+            );
         }
-        ResourceLocation geoLoc = new ResourceLocation(
-                modelId.getNamespace(),
-                "geo/" + modelId.getPath() + ".geo.json"
-        );
         BakedGeoModel baked = GeckoLibCache.getBakedModels().get(geoLoc);
         if (baked == null) {
             return false;
         }
-
-        ResourceLocation animId = MountTransformManager.INSTANCE.resolveAnimationId(stack);
-        ResourceLocation animLoc = new ResourceLocation(
-                animId.getNamespace(),
-                "animations/" + animId.getPath() + ".animation.json"
-        );
-        BakedAnimations bakedAnims = GeckoLibCache.getBakedAnimations().get(animLoc);
+        BakedAnimations bakedAnims = animLoc != null ? GeckoLibCache.getBakedAnimations().get(animLoc) : null;
         Animation activeAnim = bakedAnims != null
                 ? bakedAnims.getAnimation(animState.name().toLowerCase(Locale.ROOT))
                 : null;
@@ -705,11 +746,7 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
             }
         }
 
-        ResourceLocation texId = MountTransformManager.INSTANCE.resolveTextureId(stack);
-        ResourceLocation texLoc = new ResourceLocation(
-                texId.getNamespace(),
-                "textures/geo/" + texId.getPath() + ".png"
-        );
+
         boolean texExists = GEO_AVAILABILITY_CACHE.computeIfAbsent(
                 texLoc,
                 loc -> Minecraft.getInstance().getResourceManager().getResource(loc).isPresent()
@@ -733,11 +770,7 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
                     boneAnimMap, animTick, tint[0], tint[1], tint[2], hideDistalSubBones);
         }
 
-        ResourceLocation glowLoc = new ResourceLocation(
-                texId.getNamespace(),
-                "textures/geo/" + texId.getPath() + "_glowmask.png"
-        );
-        boolean glowExists = GEO_AVAILABILITY_CACHE.computeIfAbsent(
+        boolean glowExists = glowLoc != null && GEO_AVAILABILITY_CACHE.computeIfAbsent(
                 glowLoc,
                 loc -> Minecraft.getInstance().getResourceManager().getResource(loc).isPresent()
         );

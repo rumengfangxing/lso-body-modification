@@ -1,7 +1,9 @@
 package com.lsobodymod.client.screen;
 
 import com.lsobodymod.LSOBodyMod;
+import com.lsobodymod.api.BodyModApi;
 import com.lsobodymod.api.IBodyModificationCapability;
+import com.lsobodymod.api.IBodyTrackDefinition;
 import com.lsobodymod.api.InterfaceSlot;
 import com.lsobodymod.api.LimbState;
 import com.lsobodymod.api.LimbTrackType;
@@ -25,6 +27,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
@@ -97,6 +100,7 @@ public class PlayerLimbsScreen extends AbstractContainerScreen<PlayerLimbsMenu> 
 
     private boolean holdingStrip = false;
     private long stripHoldStartMs = 0L;
+    private boolean show3dPreview = false;
 
     public PlayerLimbsScreen(PlayerLimbsMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -172,9 +176,10 @@ public class PlayerLimbsScreen extends AbstractContainerScreen<PlayerLimbsMenu> 
             holdingStrip = false;
             return;
         }
-        double scale = minecraft.getWindow().getGuiScale();
-        int relX = (int) (minecraft.mouseHandler.xpos() / scale) - this.leftPos;
-        int relY = (int) (minecraft.mouseHandler.ypos() / scale) - this.topPos;
+        int winW = Math.max(1, minecraft.getWindow().getScreenWidth());
+        int winH = Math.max(1, minecraft.getWindow().getScreenHeight());
+        int relX = (int) (minecraft.mouseHandler.xpos() * minecraft.getWindow().getGuiScaledWidth() / (double) winW) - this.leftPos;
+        int relY = (int) (minecraft.mouseHandler.ypos() * minecraft.getWindow().getGuiScaledHeight() / (double) winH) - this.topPos;
         if (relX < 158 || relX >= 340 || relY < 80 || relY >= 98) {
             holdingStrip = false;
             return;
@@ -241,6 +246,15 @@ public class PlayerLimbsScreen extends AbstractContainerScreen<PlayerLimbsMenu> 
             g.blit(TEX_PLAYER_LIMBS_BG, x0 + 157, y0 + 25, 0, 224, 182, 10, 512, 256);
         }
 
+        // Left-panel header [3D] live preview toggle (114, 5, 16x12)
+        int previewBtnX = x0 + 114;
+        int previewBtnY = y0 + 5;
+        boolean previewHovered = (mouseX - x0) >= 114 && (mouseX - x0) < 130 && (mouseY - y0) >= 5 && (mouseY - y0) < 17;
+        g.fill(previewBtnX, previewBtnY, previewBtnX + 16, previewBtnY + 12,
+                show3dPreview ? 0xFF1F3B4D : (previewHovered ? 0xFFD0C4AE : 0xFFB8AB94));
+        drawBorder(g, previewBtnX, previewBtnY, 16, 12, show3dPreview ? 0xFF4CC9F0 : 0xFF6B5742);
+        g.drawString(this.font, "3D", previewBtnX + 3, previewBtnY + 2, show3dPreview ? 0xFF4CC9F0 : 0xFF404040, false);
+
         // Left-panel header 12x12 toggle for amputated stump wireframe overlay
         boolean showStumpBox = cap == null || cap.isShowAmputatedOverlay();
         int stumpBtnX = x0 + 132;
@@ -250,9 +264,21 @@ public class PlayerLimbsScreen extends AbstractContainerScreen<PlayerLimbsMenu> 
         drawBorder(g, stumpBtnX, stumpBtnY, 12, 12, showStumpBox ? 0xFFCC2222 : 0xFF6B5742);
         drawBorder(g, stumpBtnX + 3, stumpBtnY + 3, 6, 6, showStumpBox ? 0xFFCC2222 : 0xFF8C7E6A);
 
-        // Render seamless anatomical figure regions + outer dual-track bars
-        for (LimbRegion region : limbRegions) {
-            renderLimbRegion(g, x0, y0, region, cap, lsoCap, mouseX - x0, mouseY - y0, gameTime);
+        if (show3dPreview && minecraft != null && minecraft.player != null) {
+            // Sleek dark surgical preview chamber for live 3D GeckoLib prosthetic & stump inspection
+            g.fill(x0 + 10, y0 + 24, x0 + 140, y0 + 180, 0xF0151A22);
+            drawBorder(g, x0 + 10, y0 + 24, 130, 156, 0xFF3E566E);
+            InventoryScreen.renderEntityInInventoryFollowsMouse(
+                    g, x0 + 75, y0 + 164, 58,
+                    (float) (x0 + 75) - mouseX,
+                    (float) (y0 + 95) - mouseY,
+                    minecraft.player
+            );
+        } else {
+            // Render seamless anatomical figure regions + outer dual-track bars
+            for (LimbRegion region : limbRegions) {
+                renderLimbRegion(g, x0, y0, region, cap, lsoCap, mouseX - x0, mouseY - y0, gameTime);
+            }
         }
 
         // Bottom left legend (moved up inside parchment border)
@@ -364,9 +390,40 @@ public class PlayerLimbsScreen extends AbstractContainerScreen<PlayerLimbsMenu> 
         int px = x0 + 158;
         int pw = 182;
 
-        // Top header: selected part & ★ toggle button (capped before starBtnX = x0 + 318)
+        // Track-adaptive dark surgical blueprint / bio-monitor console backdrop (replaces plain vanilla gray slab)
+        ItemStack activeTrackStack = ItemStack.EMPTY;
+        if (cap != null) {
+            if (selectedRegion.prostheticSlot != null) {
+                activeTrackStack = cap.getLimbState(selectedRegion.prostheticSlot).getProstheticStack();
+            }
+            if (activeTrackStack.isEmpty()) {
+                List<InterfaceSlot> previewSlots = getInterfaceSlotsFor(selectedRegion);
+                if (!previewSlots.isEmpty()) {
+                    InterfaceSlot previewSlot = previewSlots.contains(selectedInterfaceSlot) ? selectedInterfaceSlot : previewSlots.get(0);
+                    activeTrackStack = cap.getOrganMount(previewSlot).getOrganStack();
+                }
+            }
+        }
+        IBodyTrackDefinition trackDef = BodyModApi.resolveTrackForStack(activeTrackStack, resolveTrack(cap, selectedRegion));
+        int panelBg = trackDef != null ? trackDef.getPanelBgArgb() : 0xE61A2029;
+        int accentCol = trackDef != null ? trackDef.getPrimaryColorArgb() : 0xFFD49A3A;
+        g.fill(x0 + 154, y0 + 21, x0 + 344, y0 + 127, panelBg);
+        drawBorder(g, x0 + 154, y0 + 21, 190, 106, accentCol);
+
+        // Top header: selected part, Vanity eye toggle (298..316), & ★ toggle button (318..340)
         Component partName = getPartDisplayName(selectedRegion);
-        drawFittedText(g, partName, px, y0 + 4.0f, 156.0f, 12.0f, 0.65f, 1.0f, 0xFF404040);
+        float headerMaxW = selectedRegion.prostheticSlot != null ? 136.0f : 156.0f;
+        drawFittedText(g, partName, px, y0 + 4.0f, headerMaxW, 12.0f, 0.65f, 1.0f, 0xFF404040);
+
+        if (selectedRegion.prostheticSlot != null) {
+            boolean vanityHidden = cap != null && cap.isSlotVanityHidden(selectedRegion.prostheticSlot);
+            int vBtnX = x0 + 298;
+            int vBtnY = y0 + 5;
+            boolean vHover = relMouseX >= 298 && relMouseX < 316 && relMouseY >= 5 && relMouseY < 18;
+            g.fill(vBtnX, vBtnY, vBtnX + 18, vBtnY + 13, vanityHidden ? 0xFF3A2424 : (vHover ? 0xFF354557 : 0xFF232D38));
+            drawBorder(g, vBtnX, vBtnY, 18, 13, vanityHidden ? 0xFFCC5555 : accentCol);
+            g.drawString(this.font, vanityHidden ? "H" : "V", vBtnX + 6, vBtnY + 3, vanityHidden ? 0xFFFF8888 : 0xFFDCEEF8, false);
+        }
 
         boolean isStarred = cap != null && cap.isStarMarked(selectedRegion.bodyPart);
         int starBtnX = x0 + 318;
@@ -375,12 +432,12 @@ public class PlayerLimbsScreen extends AbstractContainerScreen<PlayerLimbsMenu> 
 
         // Combat lock status text centered inside (157, 25, 182x10)
         if (combatLocked) {
-            int sec = Math.max(1, (int) Math.ceil((cap.getCombatLockUntilGameTime() - gameTime) / 20.0));
+            int sec = Math.max(1, (int) Math.ceil(cap.getCombatLockTicks() / 20.0));
             Component lockText = Component.translatable("gui.lsobodymod.combat_locked", sec);
             drawFittedCenteredText(g, lockText, x0 + 161.0f, y0 + 25.0f, 174.0f, 10.0f, 0.65f, 0.8f, 0xFFFFFFFF);
         } else {
             Component readyText = Component.translatable("gui.lsobodymod.surgery_ready");
-            drawFittedCenteredText(g, readyText, x0 + 161.0f, y0 + 25.0f, 174.0f, 10.0f, 0.65f, 0.8f, 0xFF227733);
+            drawFittedCenteredText(g, readyText, x0 + 161.0f, y0 + 25.0f, 174.0f, 10.0f, 0.65f, 0.8f, 0xFF7CE8A0);
         }
 
         // Interface slot selector tabs for selected part
@@ -764,9 +821,21 @@ public class PlayerLimbsScreen extends AbstractContainerScreen<PlayerLimbsMenu> 
         int relX = (int) mouseX - this.leftPos;
         int relY = (int) mouseY - this.topPos;
 
-        // 0. Left-panel header stump-box toggle (132, 5, 12x12)
+        // 0a. Left-panel header [3D] live preview toggle (114, 5, 16x12)
+        if (button == 0 && relX >= 114 && relX < 130 && relY >= 5 && relY < 17) {
+            this.show3dPreview = !this.show3dPreview;
+            return true;
+        }
+
+        // 0b. Left-panel header stump-box toggle (132, 5, 12x12)
         if (button == 0 && relX >= 132 && relX < 144 && relY >= 5 && relY < 17) {
             ModNetwork.sendToServer(GuiActionPacket.toggleAmputatedOverlay());
+            return true;
+        }
+
+        // 0c. Right-panel header [V]/[H] per-slot Vanity visibility toggle (298, 5, 18x13)
+        if (button == 0 && selectedRegion.prostheticSlot != null && relX >= 298 && relX < 316 && relY >= 5 && relY < 18) {
+            ModNetwork.sendToServer(GuiActionPacket.toggleVanitySlot(selectedRegion.prostheticSlot));
             return true;
         }
 
@@ -867,7 +936,18 @@ public class PlayerLimbsScreen extends AbstractContainerScreen<PlayerLimbsMenu> 
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (button == 0) {
+        if (button == 0 && this.holdingStrip) {
+            int relX = (int) mouseX - this.leftPos;
+            int relY = (int) mouseY - this.topPos;
+            if (relX >= 158 && relX < 340 && relY >= 80 && relY < 98
+                    && Util.getMillis() - this.stripHoldStartMs >= STRIP_HOLD_DURATION_MS
+                    && selectedRegion.prostheticSlot != null) {
+                IBodyModificationCapability cap = getCap();
+                if (cap != null && !cap.isInCombatLock()
+                        && SlotCompatibilityValidator.canStripProsthetic(cap, selectedRegion.prostheticSlot)) {
+                    ModNetwork.sendToServer(GuiActionPacket.ofLimb(GuiActionPacket.Action.STRIP_LIMB, selectedRegion.prostheticSlot));
+                }
+            }
             this.holdingStrip = false;
         }
         return super.mouseReleased(mouseX, mouseY, button);

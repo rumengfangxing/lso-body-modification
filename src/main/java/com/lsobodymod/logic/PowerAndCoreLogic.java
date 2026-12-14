@@ -325,14 +325,11 @@ public final class PowerAndCoreLogic {
                 totalSU += Math.min(rawSU, ceiling);
             }
         }
-        float upkeepSU = getUpkeepSU(cap);
-        if (upkeepSU > 0.0f) {
-            if (cap.getMaxAirBuffer() > 0.0f && cap.getAirBuffer() > 0.0f) {
-                totalSU += 64.0f;
-            }
-            if (cap.getMaxFeBuffer() > 0 && cap.getFeBuffer() > 0) {
-                totalSU += 128.0f;
-            }
+        if (cap.getMaxAirBuffer() > 0.0f && cap.getAirBuffer() > 0.0f) {
+            totalSU += 64.0f;
+        }
+        if (cap.getMaxFeBuffer() > 0 && cap.getFeBuffer() > 0) {
+            totalSU += 128.0f;
         }
         return totalSU;
     }
@@ -614,9 +611,12 @@ public final class PowerAndCoreLogic {
                     cap.markDirty();
                 }
 
-                // When air buffer is nearly full, top up worn Create Backtank as a synergy bonus
-                if (cap.getMaxAirBuffer() > 0.0f && cap.getAirBuffer() >= cap.getMaxAirBuffer() * 0.80f) {
-                    CreateIntegrationBridge.chargeWornBacktank(player, 2.0f);
+                // When air buffer is nearly full, transfer 2.0 air into worn Create Backtank
+                if (cap.getMaxAirBuffer() > 0.0f && cap.getAirBuffer() >= Math.max(2.0f, cap.getMaxAirBuffer() * 0.80f)) {
+                    if (CreateIntegrationBridge.chargeWornBacktank(player, 2.0f)) {
+                        cap.setAirBuffer(Math.max(0.0f, cap.getAirBuffer() - 2.0f));
+                        cap.markDirty();
+                    }
                 }
             } else if (organ.is(ModItems.ELECTRIC_DRIVE_CORE.get())) {
                 // Wireless FE charging from nearby base accumulators / Tesla coils within 6 blocks
@@ -670,13 +670,16 @@ public final class PowerAndCoreLogic {
         if (upkeepSU > 0.0f) {
             if (cap.getMaxAirBuffer() > 0.0f && cap.getAirBuffer() > 0.0f) {
                 cap.setAirBuffer(Math.max(0.0f, cap.getAirBuffer() - 0.5f));
+                cap.markDirty();
             }
             if (cap.getMaxFeBuffer() > 0 && cap.getFeBuffer() > 0) {
                 cap.setFeBuffer(Math.max(0, cap.getFeBuffer() - 5));
+                cap.markDirty();
             }
         }
         if (cap.isBuffToggleActive() && cap.getAirBuffer() >= 1.0f) {
             cap.setAirBuffer(Math.max(0.0f, cap.getAirBuffer() - 0.5f));
+            cap.markDirty();
         }
     }
 
@@ -824,9 +827,11 @@ public final class PowerAndCoreLogic {
         if (slot.isPrimaryCoreSlot() && !mount.getInterfaceStack().is(ModTags.Items.INTERFACES_MECHANICAL)) {
             return false;
         }
-        if (mount.getOrganStack().is(ModTags.Items.MECH_CORES_ENTRY)
-                || mount.getOrganStack().getItem() instanceof PneumaticCoreItem) {
-            return mount.getLocalEnergy() > 0.0f || mount.isActive();
+        if (mount.getOrganStack().is(ModTags.Items.MECH_CORES_ENTRY)) {
+            return mount.getLocalEnergy() > 0.0f;
+        }
+        if (mount.getOrganStack().getItem() instanceof PneumaticCoreItem) {
+            return mount.getLocalEnergy() > 0.0f || (cap != null && cap.getAirBuffer() > 0.0f);
         }
         if (mount.getOrganStack().getItem() instanceof ElectricCoreItem) {
             return (cap != null && cap.getFeBuffer() > 0) || mount.getLocalEnergy() > 0.0f;

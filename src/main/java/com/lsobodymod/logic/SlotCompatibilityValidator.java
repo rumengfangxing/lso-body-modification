@@ -1,6 +1,9 @@
 package com.lsobodymod.logic;
 
+import com.lsobodymod.api.BodyModApi;
 import com.lsobodymod.api.IBodyModificationCapability;
+import com.lsobodymod.api.IBodyPartBehavior;
+import com.lsobodymod.api.IBodyTrackDefinition;
 import com.lsobodymod.api.InterfaceNature;
 import com.lsobodymod.api.InterfaceSlot;
 import com.lsobodymod.api.LimbSide;
@@ -14,6 +17,10 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * Pure compatibility validation rules for prosthetics, organ interfaces, and organs.
+ * <p>
+ * Refactored: removes the old "must keep at least 1 dexterous hand" hard lock so players can
+ * freely equip dual alien/special hands, strip both hands, or strip all 4 limbs, while fine
+ * manipulation capability is resolved dynamically via {@link BodyModApi#hasFineManipulation}.
  */
 public final class SlotCompatibilityValidator {
     private SlotCompatibilityValidator() {
@@ -21,7 +28,7 @@ public final class SlotCompatibilityValidator {
 
     /**
      * Checks whether a prosthetic item can be installed into {@code slot}.
-     * Enforces prosthetic tag membership and the §4 opposite-hand dexterity rule for alien hands.
+     * Supports built-in native/bio/mech tags as well as {@link BodyModApi}-registered parts.
      */
     public static boolean canInstallProsthetic(IBodyModificationCapability cap, ProstheticSlot slot, ItemStack stack) {
         if (cap == null || slot == null || stack == null || stack.isEmpty()) {
@@ -46,6 +53,13 @@ public final class SlotCompatibilityValidator {
                 return false;
             }
         }
+
+        // Allow API-registered prosthetics (e.g. Fungal CoreMod limbs) to validate directly
+        IBodyPartBehavior apiBehavior = BodyModApi.getPartBehavior(stack);
+        if (apiBehavior != null && apiBehavior.canInstallInProstheticSlot(cap, slot, stack)) {
+            return true;
+        }
+
         boolean isNative = stack.is(ModTags.Items.NATIVE_LIMBS);
         boolean isBio = stack.is(ModTags.Items.PROSTHETICS_BIO);
         boolean isMech = stack.is(ModTags.Items.PROSTHETICS_MECH);
@@ -75,13 +89,7 @@ public final class SlotCompatibilityValidator {
             }
         }
 
-        // §4 Dexterity rule: cannot install an alien hand if the opposite hand is not currently dexterous.
-        if (slot.isHand() && stack.is(ModTags.Items.PROSTHETICS_ALIEN_HAND)) {
-            if (!isHandDexterous(cap, slot.opposite())) {
-                return false;
-            }
-        }
-
+        // Dual alien hands are now fully permitted — no opposite-hand dexterity restriction!
         return true;
     }
 
@@ -103,22 +111,13 @@ public final class SlotCompatibilityValidator {
 
     /**
      * Checks whether the player can strip/amputate the given prosthetic or native limb slot.
-     * Stripping a hand or arm requires the opposite hand to remain dexterous.
+     * Any non-amputated limb/hand/arm/leg/foot can now be stripped freely (no 1-hand lock).
      */
     public static boolean canStripProsthetic(IBodyModificationCapability cap, ProstheticSlot slot) {
         if (cap == null || slot == null) {
             return false;
         }
-        if (cap.getLimbState(slot).isAmputated()) {
-            return false;
-        }
-        if (slot.isHand() || slot.isArm()) {
-            ProstheticSlot oppositeHand = slot.getSide() == LimbSide.LEFT
-                    ? ProstheticSlot.RIGHT_HAND
-                    : ProstheticSlot.LEFT_HAND;
-            return isHandDexterous(cap, oppositeHand);
-        }
-        return true;
+        return !cap.getLimbState(slot).isAmputated();
     }
 
     /**
@@ -174,13 +173,8 @@ public final class SlotCompatibilityValidator {
     }
 
     /**
-     * Checks whether an organ can be mounted into {@code slot}:
-     * <ol>
-     *     <li>An interface must already be installed in {@code slot}.</li>
-     *     <li>Mechanical interfaces reject biological organs.</li>
-     *     <li>Dual tag match: organ nature tag + anatomical slot tag (including primary/secondary core tags).</li>
-     *     <li>Global uniqueness: the same organ item cannot be mounted in any other {@link InterfaceSlot}.</li>
-     * </ol>
+     * Checks whether an organ can be mounted into {@code slot}.
+     * Supports built-in mech/bio organs as well as {@link BodyModApi}-registered external organs.
      */
     public static boolean canInstallOrgan(IBodyModificationCapability cap, InterfaceSlot slot, ItemStack organStack) {
         if (cap == null || slot == null || organStack == null || organStack.isEmpty()) {
@@ -205,6 +199,17 @@ public final class SlotCompatibilityValidator {
         InterfaceNature nature = BodyModificationCapability.resolveInterfaceNature(mount.getInterfaceStack());
         if (nature == null) {
             return false;
+        }
+
+        // Check API-registered organ behavior first
+        IBodyPartBehavior apiBehavior = BodyModApi.getPartBehavior(organStack);
+        if (apiBehavior != null && apiBehavior.canInstallInInterfaceSlot(cap, slot, organStack)) {
+            IBodyTrackDefinition trackDef = BodyModApi.getTrack(apiBehavior.getTrackId());
+            if (trackDef != null && trackDef.requiresPurification()
+                    && (!organStack.hasTag() || !organStack.getTag().getBoolean("lsobodymod_purified"))) {
+                return false;
+            }
+            return true;
         }
 
         boolean isBioOrgan = organStack.is(ModTags.Items.ORGANS_BIO);

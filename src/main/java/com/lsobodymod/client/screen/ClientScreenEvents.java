@@ -4,6 +4,7 @@ import com.lsobodymod.LSOBodyMod;
 import com.lsobodymod.menu.ModMenus;
 import com.lsobodymod.network.GuiActionPacket;
 import com.lsobodymod.network.ModNetwork;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.world.InteractionHand;
@@ -19,10 +20,16 @@ import sfiomn.legendarysurvivaloverhaul.registry.KeyMappingRegistry;
 import javax.annotation.Nullable;
 
 /**
- * Client-side screen registration and LSO {@link BodyHealthScreen} takeover.
+ * Client-side screen registration and LSO {@link BodyHealthScreen} takeover
+ * with latency-safe open debouncing and expiring heal-context cleanup.
  */
 public final class ClientScreenEvents {
+    private static final long OPEN_DEBOUNCE_MS = 250L;
+    private static final long HEAL_CONTEXT_TTL_MS = 2500L;
+
     private static PendingHealContext pendingHealContext;
+    private static long pendingHealTimestampMs = 0L;
+    private static long lastOpenRequestMs = 0L;
 
     private ClientScreenEvents() {
     }
@@ -57,7 +64,19 @@ public final class ClientScreenEvents {
     public static PendingHealContext consumePendingHealContext() {
         PendingHealContext ctx = pendingHealContext;
         pendingHealContext = null;
+        if (ctx != null && Util.getMillis() - pendingHealTimestampMs > HEAL_CONTEXT_TTL_MS) {
+            return null;
+        }
         return ctx;
+    }
+
+    private static void requestOpenScreen() {
+        long now = Util.getMillis();
+        if (now - lastOpenRequestMs < OPEN_DEBOUNCE_MS) {
+            return;
+        }
+        lastOpenRequestMs = now;
+        ModNetwork.sendToServer(GuiActionPacket.openScreen());
     }
 
     @Mod.EventBusSubscriber(modid = LSOBodyMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
@@ -92,11 +111,12 @@ public final class ClientScreenEvents {
                             access.lsobodymod$isConsumeItem(),
                             access.lsobodymod$isApplyEffect()
                     );
+                    pendingHealTimestampMs = Util.getMillis();
                 } else {
                     pendingHealContext = null;
                 }
                 event.setCanceled(true);
-                ModNetwork.sendToServer(GuiActionPacket.openScreen());
+                requestOpenScreen();
             }
         }
 
@@ -105,13 +125,16 @@ public final class ClientScreenEvents {
             if (event.phase != TickEvent.Phase.END) {
                 return;
             }
+            if (pendingHealContext != null && Util.getMillis() - pendingHealTimestampMs > HEAL_CONTEXT_TTL_MS) {
+                pendingHealContext = null;
+            }
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null || mc.screen != null) {
                 return;
             }
             if (KeyMappingRegistry.showBodyHealth != null && KeyMappingRegistry.showBodyHealth.consumeClick()) {
                 pendingHealContext = null;
-                ModNetwork.sendToServer(GuiActionPacket.openScreen());
+                requestOpenScreen();
             }
         }
     }

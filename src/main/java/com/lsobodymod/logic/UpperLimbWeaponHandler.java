@@ -309,8 +309,12 @@ public final class UpperLimbWeaponHandler {
         if (entity == null || entity.level().isClientSide() || ARMOR_SHRED_EXPIRY.isEmpty()) {
             return;
         }
+        long now = entity.level().getGameTime();
+        if (entity.tickCount % 200 == 0 && ARMOR_SHRED_EXPIRY.size() > 64) {
+            ARMOR_SHRED_EXPIRY.entrySet().removeIf(e -> now >= e.getValue() + 200L);
+        }
         Long expiry = ARMOR_SHRED_EXPIRY.get(entity.getUUID());
-        if (expiry != null && entity.level().getGameTime() >= expiry) {
+        if (expiry != null && now >= expiry) {
             ARMOR_SHRED_EXPIRY.remove(entity.getUUID());
             AttributeInstance armor = entity.getAttribute(Attributes.ARMOR);
             if (armor != null && armor.getModifier(PILE_BUNKER_ARMOR_SHRED_UUID) != null) {

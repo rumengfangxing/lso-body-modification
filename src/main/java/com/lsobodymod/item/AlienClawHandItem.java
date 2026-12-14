@@ -12,6 +12,7 @@ import com.lsobodymod.logic.GrowthFormulaHelper;
 import com.lsobodymod.logic.UpperLimbWeaponHandler;
 import com.lsobodymod.registry.ModAttributes;
 import net.minecraft.ChatFormatting;
+import com.lsobodymod.registry.ModParticles;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -74,7 +75,7 @@ public class AlienClawHandItem extends Item implements IAlienHandWeapon {
         UpperLimbWeaponHandler.applyBleed(target, bleedPerSec, 80);
 
         if (player.level() instanceof ServerLevel serverLevel) {
-            serverLevel.sendParticles(ParticleTypes.SWEEP_ATTACK,
+            serverLevel.sendParticles(ModParticles.ALIEN_SLASH_ARC.get(),
                     target.getX(), target.getY() + target.getBbHeight() * 0.55, target.getZ(),
                     1, 0.0, 0.0, 0.0, 0.0);
             serverLevel.sendParticles(ParticleTypes.CRIMSON_SPORE,
@@ -153,7 +154,7 @@ public class AlienClawHandItem extends Item implements IAlienHandWeapon {
         }
 
         ServerLevel serverLevel = serverPlayer.serverLevel();
-        serverLevel.sendParticles(ParticleTypes.SWEEP_ATTACK,
+        serverLevel.sendParticles(ModParticles.ALIEN_SLASH_ARC.get(),
                 center.x, center.y, center.z, 3, 0.4, 0.25, 0.4, 0.0);
         serverLevel.sendParticles(ParticleTypes.CRIMSON_SPORE,
                 center.x, center.y, center.z, 14, 0.6, 0.4, 0.6, 0.08);

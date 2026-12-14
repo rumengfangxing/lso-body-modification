@@ -210,8 +210,18 @@ public final class CreateIntegrationBridge {
         List<SingleSlotMatch> matches = new ArrayList<>();
         for (NamedRecipeType entry : resolvedRecipeTypes) {
             try {
+                Container queryContainer = wrapper;
+                if ("SANDPAPER_POLISHING".equals(entry.name())) {
+                    // SandPaperPolishingRecipe requires its own SandPaperInv subclass; instantiate via reflection if present.
+                    try {
+                        Class<?> spInvClass = Class.forName("com.simibubi.create.content.equipment.sandPaper.SandPaperPolishingRecipe$SandPaperInv");
+                        queryContainer = (Container) spInvClass.getConstructor(ItemStack.class).newInstance(input.copyWithCount(1));
+                    } catch (Throwable ignored) {
+                        continue;
+                    }
+                }
                 List<Recipe<Container>> found = level.getRecipeManager()
-                        .getRecipesFor((RecipeType) entry.type(), wrapper, level);
+                        .getRecipesFor((RecipeType) entry.type(), queryContainer, level);
                 for (Recipe<Container> recipe : found) {
                     ItemStack result = recipe.getResultItem(level.registryAccess()).copy();
                     if (result.isEmpty()) {
@@ -273,9 +283,10 @@ public final class CreateIntegrationBridge {
         return results.isEmpty() ? ItemStack.EMPTY : results.get(0);
     }
 
+    private static final java.util.Set<String> WARNED_KEYS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     private static void warnOnce(String message, Throwable t) {
-        if (!warnedReflectionFailure) {
-            warnedReflectionFailure = true;
+        if (WARNED_KEYS.add(message)) {
             LSOBodyMod.LOGGER.warn("[CreateIntegrationBridge] {}: {}", message, t.getMessage());
         }
     }

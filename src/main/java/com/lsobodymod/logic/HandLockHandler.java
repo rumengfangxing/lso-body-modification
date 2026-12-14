@@ -1,6 +1,7 @@
 package com.lsobodymod.logic;
 
 import com.lsobodymod.LSOBodyMod;
+import com.lsobodymod.api.BodyModApi;
 import com.lsobodymod.api.IBodyModificationCapability;
 import com.lsobodymod.api.LimbSide;
 import com.lsobodymod.api.LimbState;
@@ -33,9 +34,9 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
 
 /**
- * Enforces offhand locking with {@link BoundAlienHandItem} and automatic main-arm L/R swapping
- * when an alien hand prosthetic is equipped on {@link ProstheticSlot#LEFT_HAND} or
- * {@link ProstheticSlot#RIGHT_HAND}.
+ * Enforces offhand locking with {@link BoundAlienHandItem}, automatic main-arm L/R swapping,
+ * and capability-driven {@link com.lsobodymod.api.BodyCapability#FINE_MANIPULATION} rules
+ * for handless, dual-alien-hand, and shoulder-auxiliary-arm builds.
  */
 @Mod.EventBusSubscriber(modid = LSOBodyMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class HandLockHandler {
@@ -128,9 +129,10 @@ public final class HandLockHandler {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (shouldCancelEntityInteract(event.getEntity(), event.getHand())) {
+        Player player = event.getEntity();
+        if (shouldCancelEntityInteract(player, event.getHand())) {
             boolean weaponOffhand = event.getHand() == InteractionHand.OFF_HAND
-                    && BoundAlienHandItem.hasAlienWeapon(event.getEntity().getOffhandItem());
+                    && BoundAlienHandItem.hasAlienWeapon(player.getOffhandItem());
             if (weaponOffhand) {
                 event.setUseBlock(Event.Result.DENY);
                 event.setUseItem(Event.Result.ALLOW);
@@ -138,7 +140,43 @@ public final class HandLockHandler {
                 event.setCanceled(true);
                 event.setCancellationResult(InteractionResult.FAIL);
             }
+            return;
         }
+        // Without FINE_MANIPULATION (no dexterous hand AND no shoulder auxiliary arm/tendril),
+        // block fine item placement/use on blocks (still allow edible items to prevent starvation softlock).
+        if (isMissingFineManipulationForStack(player, event.getItemStack())) {
+            event.setUseItem(Event.Result.DENY);
+            if (!player.level().isClientSide() && player.tickCount % 20 == 0) {
+                player.displayClientMessage(Component.translatable("message.lsobodymod.no_fine_manipulation"), true);
+            }
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
+        Player player = event.getEntity();
+        if (isMissingFineManipulationForStack(player, event.getItemStack())) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.FAIL);
+            if (!player.level().isClientSide() && player.tickCount % 20 == 0) {
+                player.displayClientMessage(Component.translatable("message.lsobodymod.no_fine_manipulation"), true);
+            }
+        }
+    }
+
+    private static boolean isMissingFineManipulationForStack(Player player, ItemStack stack) {
+        if (player == null || player.isCreative() || player.isSpectator() || stack == null || stack.isEmpty()) {
+            return false;
+        }
+        if (BoundAlienHandItem.isBoundAlienHand(stack)) {
+            return false;
+        }
+        // Allow food consumption even without hands (degraded nibbling) so players never starve-softlock.
+        if (stack.isEdible()) {
+            return false;
+        }
+        IBodyModificationCapability cap = BodyModificationProvider.get(player).resolve().orElse(null);
+        return cap != null && !BodyModApi.hasFineManipulation(player, cap);
     }
 
     private static boolean shouldCancelEntityInteract(Player player, InteractionHand hand) {
@@ -149,9 +187,6 @@ public final class HandLockHandler {
                 || (hand == InteractionHand.OFF_HAND && BoundAlienHandItem.isBoundAlienHand(player.getOffhandItem()));
     }
 
-    /**
-     * Returns true if the capability currently has an alien hand prosthetic equipped on either hand.
-     */
     public static boolean hasAlienHand(IBodyModificationCapability cap) {
         if (cap == null) {
             return false;
@@ -159,9 +194,6 @@ public final class HandLockHandler {
         return isAlienHand(cap, ProstheticSlot.LEFT_HAND) || isAlienHand(cap, ProstheticSlot.RIGHT_HAND);
     }
 
-    /**
-     * Returns true if the player currently has an alien hand prosthetic equipped on either hand.
-     */
     public static boolean hasAlienHand(Player player) {
         if (player == null) {
             return false;
@@ -170,10 +202,6 @@ public final class HandLockHandler {
         return hasAlienHand(cap);
     }
 
-    /**
-     * Returns true when no alien hand is equipped and at least one hand/arm is non-dexterous (amputated),
-     * meaning the offhand slot corresponds to an amputated hand and must remain empty.
-     */
     public static boolean isOffhandAmputated(IBodyModificationCapability cap) {
         if (cap == null || hasAlienHand(cap)) {
             return false;
@@ -182,9 +210,6 @@ public final class HandLockHandler {
                 || !SlotCompatibilityValidator.isHandDexterous(cap, ProstheticSlot.RIGHT_HAND);
     }
 
-    /**
-     * Returns true when the player's offhand corresponds to an amputated hand/arm.
-     */
     public static boolean isOffhandAmputated(Player player) {
         if (player == null) {
             return false;
@@ -193,10 +218,6 @@ public final class HandLockHandler {
         return isOffhandAmputated(cap);
     }
 
-    /**
-     * Returns true if the right hand is non-dexterous (alien hand or amputated arm/hand) while
-     * the left hand is dexterous, requiring the player's main arm to be forced to {@link HumanoidArm#LEFT}.
-     */
     public static boolean shouldForceLeftMainArm(IBodyModificationCapability cap) {
         if (cap == null) {
             return false;
@@ -205,9 +226,6 @@ public final class HandLockHandler {
                 && SlotCompatibilityValidator.isHandDexterous(cap, ProstheticSlot.LEFT_HAND);
     }
 
-    /**
-     * Returns true if the player's main arm should be forced to {@link HumanoidArm#LEFT}.
-     */
     public static boolean shouldForceLeftMainArm(Player player) {
         if (player == null) {
             return false;
@@ -216,10 +234,6 @@ public final class HandLockHandler {
         return shouldForceLeftMainArm(cap);
     }
 
-    /**
-     * Synchronizes the player's offhand bound alien hand and main-arm handedness with their
-     * {@link IBodyModificationCapability} hand states.
-     */
     public static void syncHandLock(Player player) {
         if (player == null || player.level().isClientSide() || !player.isAlive() || player.isDeadOrDying()) {
             return;

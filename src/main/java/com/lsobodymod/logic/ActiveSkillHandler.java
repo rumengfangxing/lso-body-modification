@@ -1,7 +1,9 @@
 package com.lsobodymod.logic;
 
 import com.lsobodymod.LSOBodyMod;
+import com.lsobodymod.api.BodyModApi;
 import com.lsobodymod.api.IBodyModSkillProvider;
+import com.lsobodymod.api.IBodyPartBehavior;
 import com.lsobodymod.api.IBodyModificationCapability;
 import com.lsobodymod.api.InterfaceSlot;
 import com.lsobodymod.api.LimbState;
@@ -175,6 +177,11 @@ public final class ActiveSkillHandler {
                 if (cd > 0) {
                     maxCooldown = Math.max(maxCooldown, cd);
                 }
+            } else {
+                IBodyPartBehavior behavior = BodyModApi.getPartBehavior(organStack);
+                if (behavior != null && behavior.onActiveSkill(player, cap, null, slot, organStack)) {
+                    maxCooldown = Math.max(maxCooldown, ACTIVE_SKILL_COOLDOWN_TICKS);
+                }
             }
         }
 
@@ -193,6 +200,11 @@ public final class ActiveSkillHandler {
                 int cd = provider.triggerActiveSkill(player, cap, stack, slot, null);
                 if (cd > 0) {
                     maxCooldown = Math.max(maxCooldown, cd);
+                }
+            } else {
+                IBodyPartBehavior behavior = BodyModApi.getPartBehavior(stack);
+                if (behavior != null && behavior.onActiveSkill(player, cap, slot, null, stack)) {
+                    maxCooldown = Math.max(maxCooldown, ACTIVE_SKILL_COOLDOWN_TICKS);
                 }
             }
         }

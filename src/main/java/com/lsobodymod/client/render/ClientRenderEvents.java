@@ -154,19 +154,19 @@ public final class ClientRenderEvents {
             PRE_HIDE_ARM_VISIBILITY.set(new boolean[]{model.leftArm.visible, model.rightArm.visible});
 
             BodyModificationProvider.get(player).ifPresent(cap -> {
-                if (shouldHideNativeLimb(cap.getLimbState(ProstheticSlot.LEFT_ARM))) {
+                if (shouldHideNativeLimb(cap, ProstheticSlot.LEFT_ARM)) {
                     model.leftArm.visible = false;
                     model.leftSleeve.visible = false;
                 }
-                if (shouldHideNativeLimb(cap.getLimbState(ProstheticSlot.RIGHT_ARM))) {
+                if (shouldHideNativeLimb(cap, ProstheticSlot.RIGHT_ARM)) {
                     model.rightArm.visible = false;
                     model.rightSleeve.visible = false;
                 }
-                if (shouldHideNativeLimb(cap.getLimbState(ProstheticSlot.LEFT_LEG))) {
+                if (shouldHideNativeLimb(cap, ProstheticSlot.LEFT_LEG)) {
                     model.leftLeg.visible = false;
                     model.leftPants.visible = false;
                 }
-                if (shouldHideNativeLimb(cap.getLimbState(ProstheticSlot.RIGHT_LEG))) {
+                if (shouldHideNativeLimb(cap, ProstheticSlot.RIGHT_LEG)) {
                     model.rightLeg.visible = false;
                     model.rightPants.visible = false;
                 }
@@ -201,7 +201,7 @@ public final class ClientRenderEvents {
             HumanoidArm arm = event.getArm();
             ProstheticSlot armSlot = arm == HumanoidArm.LEFT ? ProstheticSlot.LEFT_ARM : ProstheticSlot.RIGHT_ARM;
             boolean hideNative = BodyModificationProvider.get(player)
-                    .map(cap -> shouldHideNativeLimb(cap.getLimbState(armSlot)))
+                    .map(cap -> shouldHideNativeLimb(cap, armSlot))
                     .orElse(false);
             if (hideNative) {
                 event.setCanceled(true);
@@ -267,7 +267,7 @@ public final class ClientRenderEvents {
 
             ProstheticSlot armSlot = arm == HumanoidArm.LEFT ? ProstheticSlot.LEFT_ARM : ProstheticSlot.RIGHT_ARM;
             boolean hideNativeArm = BodyModificationProvider.get(player)
-                    .map(cap -> shouldHideNativeLimb(cap.getLimbState(armSlot)))
+                    .map(cap -> shouldHideNativeLimb(cap, armSlot))
                     .orElse(false);
             if (!hideNativeArm && mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer playerRenderer) {
                 SUPPRESS_RENDER_ARM_OVERLAY.set(Boolean.TRUE);
@@ -316,10 +316,22 @@ public final class ClientRenderEvents {
             PlayerAnimBridge.clearCache();
         }
 
-        private static boolean shouldHideNativeLimb(LimbState state) {
-            return state != null && (state.isAmputated()
-                    || (state.getTrackType() != LimbTrackType.NATIVE_FLESH
-                    && BodyModRenderLayer.hasResolvedGeoModel(state.getProstheticStack())));
+        private static boolean shouldHideNativeLimb(com.lsobodymod.api.IBodyModificationCapability cap, ProstheticSlot slot) {
+            if (cap == null || slot == null) {
+                return false;
+            }
+            LimbState state = cap.getLimbState(slot);
+            if (state == null) {
+                return false;
+            }
+            if (state.isAmputated()) {
+                return true;
+            }
+            if (cap.isSlotVanityHidden(slot)) {
+                return false;
+            }
+            return state.getTrackType() != LimbTrackType.NATIVE_FLESH
+                    && BodyModRenderLayer.hasResolvedGeoModel(state.getProstheticStack());
         }
     }
 }

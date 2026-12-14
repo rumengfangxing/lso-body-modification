@@ -32,8 +32,10 @@ public class BodyModificationCapability implements IBodyModificationCapability {
     private final EnumMap<ProstheticSlot, LimbState> limbStates = new EnumMap<>(ProstheticSlot.class);
     private final EnumMap<InterfaceSlot, OrganMountState> organMounts = new EnumMap<>(InterfaceSlot.class);
     private final EnumSet<BodyPartEnum> starMarkedParts = EnumSet.noneOf(BodyPartEnum.class);
+    private final EnumSet<ProstheticSlot> hiddenVanitySlots = EnumSet.noneOf(ProstheticSlot.class);
 
     private int maxStarMarks = DEFAULT_MAX_STAR_MARKS;
+    private int combatLockTicks = 0;
     private long combatLockUntilGameTime = 0L;
     private HumanoidArm savedMainArm = HumanoidArm.RIGHT;
     private boolean mainArmForced = false;
@@ -49,6 +51,7 @@ public class BodyModificationCapability implements IBodyModificationCapability {
     private int activeSkillCooldownTicks = 0;
     private int toolHandAnimState = 0;
     private int toolHandAnimTicks = 0;
+    private int wrenchRepairCooldownTicks = 0;
     private long lastWrenchRepairTick = 0L;
     private boolean dirty = false;
 
@@ -225,6 +228,33 @@ public class BodyModificationCapability implements IBodyModificationCapability {
     }
 
     @Override
+    public int getCombatLockTicks() {
+        return combatLockTicks;
+    }
+
+    @Override
+    public void setCombatLockTicks(int ticks) {
+        int clamped = Math.max(0, ticks);
+        if (this.combatLockTicks != clamped) {
+            this.combatLockTicks = clamped;
+            markDirty();
+        }
+    }
+
+    @Override
+    public void decrementCooldownTicksSilent() {
+        if (this.combatLockTicks > 0) {
+            this.combatLockTicks--;
+            if (this.combatLockTicks == 0) {
+                markDirty();
+            }
+        }
+        if (this.wrenchRepairCooldownTicks > 0) {
+            this.wrenchRepairCooldownTicks--;
+        }
+    }
+
+    @Override
     public long getCombatLockUntilGameTime() {
         return combatLockUntilGameTime;
     }
@@ -273,6 +303,27 @@ public class BodyModificationCapability implements IBodyModificationCapability {
     public void setShowAmputatedOverlay(boolean show) {
         if (this.showAmputatedOverlay != show) {
             this.showAmputatedOverlay = show;
+            markDirty();
+        }
+    }
+
+    @Override
+    public Set<ProstheticSlot> getHiddenVanitySlots() {
+        return Collections.unmodifiableSet(hiddenVanitySlots);
+    }
+
+    @Override
+    public boolean isSlotVanityHidden(ProstheticSlot slot) {
+        return slot != null && hiddenVanitySlots.contains(slot);
+    }
+
+    @Override
+    public void setSlotVanityHidden(ProstheticSlot slot, boolean hidden) {
+        if (slot == null) {
+            return;
+        }
+        boolean changed = hidden ? hiddenVanitySlots.add(slot) : hiddenVanitySlots.remove(slot);
+        if (changed) {
             markDirty();
         }
     }
@@ -446,6 +497,20 @@ public class BodyModificationCapability implements IBodyModificationCapability {
     }
 
     @Override
+    public int getWrenchRepairCooldownTicks() {
+        return wrenchRepairCooldownTicks;
+    }
+
+    @Override
+    public void setWrenchRepairCooldownTicks(int ticks) {
+        int clamped = Math.max(0, ticks);
+        if (this.wrenchRepairCooldownTicks != clamped) {
+            this.wrenchRepairCooldownTicks = clamped;
+            markDirty();
+        }
+    }
+
+    @Override
     public long getLastWrenchRepairTick() {
         return lastWrenchRepairTick;
     }
@@ -491,10 +556,16 @@ public class BodyModificationCapability implements IBodyModificationCapability {
         }
         root.put("StarMarkedParts", starList);
         root.putInt("MaxStarMarks", maxStarMarks);
+        root.putInt("CombatLockTicks", combatLockTicks);
         root.putLong("CombatLockUntil", combatLockUntilGameTime);
         root.putString("SavedMainArm", savedMainArm.name());
         root.putBoolean("MainArmForced", mainArmForced);
         root.putBoolean("ShowAmputatedOverlay", showAmputatedOverlay);
+        ListTag vanityList = new ListTag();
+        for (ProstheticSlot vs : hiddenVanitySlots) {
+            vanityList.add(StringTag.valueOf(vs.name()));
+        }
+        root.put("HiddenVanitySlots", vanityList);
         root.putFloat("AirBuffer", airBuffer);
         root.putFloat("MaxAirBuffer", maxAirBuffer);
         root.putInt("FeBuffer", feBuffer);
@@ -508,6 +579,7 @@ public class BodyModificationCapability implements IBodyModificationCapability {
         root.putInt("ActiveSkillCooldownTicks", activeSkillCooldownTicks);
         root.putInt("ToolHandAnimState", toolHandAnimState);
         root.putInt("ToolHandAnimTicks", toolHandAnimTicks);
+        root.putInt("WrenchRepairCooldownTicks", wrenchRepairCooldownTicks);
         root.putLong("LastWrenchRepairTick", lastWrenchRepairTick);
 
         return root;
@@ -564,7 +636,18 @@ public class BodyModificationCapability implements IBodyModificationCapability {
             }
         }
 
+        this.combatLockTicks = Math.max(0, nbt.getInt("CombatLockTicks"));
         this.combatLockUntilGameTime = nbt.getLong("CombatLockUntil");
+        this.hiddenVanitySlots.clear();
+        if (nbt.contains("HiddenVanitySlots", Tag.TAG_LIST)) {
+            ListTag vanityList = nbt.getList("HiddenVanitySlots", Tag.TAG_STRING);
+            for (int i = 0; i < vanityList.size(); i++) {
+                ProstheticSlot vs = ProstheticSlot.byName(vanityList.getString(i));
+                if (vs != null) {
+                    this.hiddenVanitySlots.add(vs);
+                }
+            }
+        }
         if (nbt.contains("SavedMainArm", Tag.TAG_STRING)) {
             String armName = nbt.getString("SavedMainArm");
             this.savedMainArm = "LEFT".equalsIgnoreCase(armName) ? HumanoidArm.LEFT : HumanoidArm.RIGHT;
@@ -586,6 +669,7 @@ public class BodyModificationCapability implements IBodyModificationCapability {
         this.activeSkillCooldownTicks = Math.max(0, nbt.getInt("ActiveSkillCooldownTicks"));
         this.toolHandAnimState = Math.max(0, Math.min(5, nbt.getInt("ToolHandAnimState")));
         this.toolHandAnimTicks = Math.max(0, nbt.getInt("ToolHandAnimTicks"));
+        this.wrenchRepairCooldownTicks = Math.max(0, nbt.getInt("WrenchRepairCooldownTicks"));
         this.lastWrenchRepairTick = Math.max(0L, nbt.getLong("LastWrenchRepairTick"));
         this.dirty = false;
     }
@@ -604,10 +688,13 @@ public class BodyModificationCapability implements IBodyModificationCapability {
         this.maxStarMarks = other.getMaxStarMarks();
         this.starMarkedParts.clear();
         this.starMarkedParts.addAll(other.getStarMarkedParts());
+        this.combatLockTicks = other.getCombatLockTicks();
         this.combatLockUntilGameTime = other.getCombatLockUntilGameTime();
         this.savedMainArm = other.getSavedMainArm() != null ? other.getSavedMainArm() : HumanoidArm.RIGHT;
         this.mainArmForced = other.isMainArmForced();
         this.showAmputatedOverlay = other.isShowAmputatedOverlay();
+        this.hiddenVanitySlots.clear();
+        this.hiddenVanitySlots.addAll(other.getHiddenVanitySlots());
         this.maxAirBuffer = other.getMaxAirBuffer();
         this.airBuffer = other.getAirBuffer();
         this.maxFeBuffer = other.getMaxFeBuffer();
@@ -619,6 +706,7 @@ public class BodyModificationCapability implements IBodyModificationCapability {
         this.activeSkillCooldownTicks = other.getActiveSkillCooldownTicks();
         this.toolHandAnimState = other.getToolHandAnimState();
         this.toolHandAnimTicks = other.getToolHandAnimTicks();
+        this.wrenchRepairCooldownTicks = other.getWrenchRepairCooldownTicks();
         this.lastWrenchRepairTick = other.getLastWrenchRepairTick();
         markDirty();
     }

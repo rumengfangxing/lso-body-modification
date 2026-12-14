@@ -8,8 +8,8 @@ import java.lang.reflect.Method;
 
 /**
  * Zero-hard-dependency reflection bridge for Goety Soul Energy integration.
- * Strictly invokes {@code SEHelper.decreaseSoulsNoDiscount(Player, int)} to bypass
- * wizard-robe {@code soulDiscount} reductions and prevent infinite Soul-to-FE loops.
+ * Strictly checks the boolean return value of {@code SEHelper.decreaseSoulsNoDiscount(Player, int)}
+ * to prevent free FE/skill exploits when deduction fails.
  */
 public final class GoetySoulBridge {
     public static final String GOETY_MODID = "goety";
@@ -27,10 +27,6 @@ public final class GoetySoulBridge {
         return ModList.get().isLoaded(GOETY_MODID);
     }
 
-    /**
-     * Returns the player's available Goety Soul Energy if they have a valid soul container
-     * (Totem / Arca), or 0 when Goety is absent or no container is active.
-     */
     public static int getAvailableSouls(Player player) {
         if (player == null || !isGoetyLoaded()) {
             return 0;
@@ -52,12 +48,6 @@ public final class GoetySoulBridge {
         }
     }
 
-    /**
-     * Consumes up to {@code maxSouls} Goety Soul Energy without robe discounts
-     * via {@code SEHelper.decreaseSoulsNoDiscount(player, amount)}.
-     *
-     * @return actual souls consumed (&ge; 0)
-     */
     public static int consumeSoulsNoDiscount(Player player, int maxSouls) {
         if (player == null || maxSouls <= 0 || !isGoetyLoaded()) {
             return 0;
@@ -72,7 +62,10 @@ public final class GoetySoulBridge {
             return 0;
         }
         try {
-            decreaseSoulsNoDiscountMethod.invoke(null, player, toConsume);
+            Object result = decreaseSoulsNoDiscountMethod.invoke(null, player, toConsume);
+            if (result instanceof Boolean ok && !ok) {
+                return 0;
+            }
             return toConsume;
         } catch (Throwable t) {
             warnOnce("Failed to deduct Goety Soul Energy via SEHelper.decreaseSoulsNoDiscount", t);
@@ -88,20 +81,32 @@ public final class GoetySoulBridge {
             if (resolved) {
                 return;
             }
+            Class<?> seHelper = null;
             try {
-                Class<?> seHelper = Class.forName(
+                seHelper = Class.forName(
                         "com.Polarice3.Goety.utils.SEHelper",
                         false,
                         GoetySoulBridge.class.getClassLoader()
                 );
-                getSoulsContainerMethod = seHelper.getMethod("getSoulsContainer", Player.class);
-                getSoulAmountIntMethod = seHelper.getMethod("getSoulAmountInt", Player.class);
-                decreaseSoulsNoDiscountMethod = seHelper.getMethod("decreaseSoulsNoDiscount", Player.class, int.class);
             } catch (Throwable t) {
-                getSoulsContainerMethod = null;
-                getSoulAmountIntMethod = null;
-                decreaseSoulsNoDiscountMethod = null;
-                warnOnce("Could not resolve Goety SEHelper reflection hooks", t);
+                warnOnce("Could not locate Goety SEHelper class", t);
+            }
+            if (seHelper != null) {
+                try {
+                    getSoulsContainerMethod = seHelper.getMethod("getSoulsContainer", Player.class);
+                } catch (Throwable t) {
+                    warnOnce("Could not resolve SEHelper#getSoulsContainer", t);
+                }
+                try {
+                    getSoulAmountIntMethod = seHelper.getMethod("getSoulAmountInt", Player.class);
+                } catch (Throwable t) {
+                    warnOnce("Could not resolve SEHelper#getSoulAmountInt", t);
+                }
+                try {
+                    decreaseSoulsNoDiscountMethod = seHelper.getMethod("decreaseSoulsNoDiscount", Player.class, int.class);
+                } catch (Throwable t) {
+                    warnOnce("Could not resolve SEHelper#decreaseSoulsNoDiscount", t);
+                }
             }
             resolved = true;
         }

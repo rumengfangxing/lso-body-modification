@@ -12,7 +12,9 @@ import com.lsobodymod.menu.ModMenus;
 import com.lsobodymod.registry.ModAttributes;
 import com.lsobodymod.registry.ModCreativeTabs;
 import com.lsobodymod.registry.ModItems;
+import com.lsobodymod.registry.ModParticles;
 import com.lsobodymod.registry.ModRecipes;
+import com.lsobodymod.registry.ModSounds;
 import com.mojang.logging.LogUtils;
 import net.minecraft.world.item.Item;
 import net.minecraftforge.common.MinecraftForge;
@@ -39,6 +41,8 @@ public class LSOBodyMod {
         ITEMS.register(modEventBus);
         ModAttributes.register(modEventBus);
         ModRecipes.register(modEventBus);
+        ModParticles.register(modEventBus);
+        ModSounds.register(modEventBus);
         ModCreativeTabs.register(modEventBus);
         ModMenus.register(modEventBus);
         LsoTemperatureBridge.register(modEventBus);

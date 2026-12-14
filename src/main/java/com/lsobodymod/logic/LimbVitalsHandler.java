@@ -11,7 +11,11 @@ import com.lsobodymod.api.ProstheticSlot;
 import com.lsobodymod.capability.BodyModificationProvider;
 import com.lsobodymod.data.CraftedProstheticMaterialManager;
 import com.lsobodymod.item.CraftedProstheticItem;
+import com.lsobodymod.registry.ModParticles;
+import com.lsobodymod.registry.ModSounds;
 import com.lsobodymod.registry.ModTags;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -99,6 +103,7 @@ public final class LimbVitalsHandler {
             return;
         }
         BodyModificationProvider.get(player).ifPresent(cap -> {
+            cap.setCombatLockTicks(COMBAT_LOCK_TICKS);
             cap.setCombatLockUntilGameTime(player.level().getGameTime() + COMBAT_LOCK_TICKS);
             cap.markDirty();
         });
@@ -143,6 +148,13 @@ public final class LimbVitalsHandler {
                 } else if (maxDur > 0.0f && (dur / maxDur) < 0.25f) {
                     if (player.tickCount % 100 == 0 || player.getRandom().nextFloat() < 0.25f) {
                         applyMechanicalMalfunctionPenalties(player, slot, PERSISTENT_PENALTY_TICKS);
+                        if (player.level() instanceof ServerLevel sl) {
+                            sl.sendParticles(ModParticles.MECH_OVERLOAD_SPARK.get(),
+                                    player.getX(), player.getY() + 1.1, player.getZ(),
+                                    4, 0.3, 0.3, 0.3, 0.05);
+                            sl.playSound(null, player.getX(), player.getY(), player.getZ(),
+                                    ModSounds.MECH_OVERLOAD_SPARK.get(), SoundSource.PLAYERS, 0.45f, 1.2f);
+                        }
                     }
                 }
             } else if (track == LimbTrackType.BIO_PROSTHETIC) {
@@ -185,6 +197,13 @@ public final class LimbVitalsHandler {
         }
 
         if (triggerBioRejectionDamage && player.tickCount % 60 == 0) {
+            if (player.level() instanceof ServerLevel sl) {
+                sl.sendParticles(ModParticles.ALIEN_SPORE_DRIP.get(),
+                        player.getX(), player.getY() + 1.0, player.getZ(),
+                        5, 0.3, 0.4, 0.3, 0.02);
+                sl.playSound(null, player.getX(), player.getY(), player.getZ(),
+                        ModSounds.BIO_ORGAN_PULSE.get(), SoundSource.PLAYERS, 0.6f, 1.0f);
+            }
             EXEMPT_COMBAT_LOCK.set(true);
             try {
                 player.hurt(player.damageSources().magic(), 1.0f);

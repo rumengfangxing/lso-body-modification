@@ -7,7 +7,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 
 /**
- * Item tags for prosthetics, organ interfaces, organs, and anatomical slots.
+ * Item tags for prosthetics, organ interfaces, organs, anatomical slots, and capabilities.
  */
 public final class ModTags {
     private ModTags() {
@@ -30,12 +30,19 @@ public final class ModTags {
         public static final TagKey<Item> PROSTHETIC_SLOT_LEG = tag("prosthetics/slot/leg");
         public static final TagKey<Item> PROSTHETIC_SLOT_FOOT = tag("prosthetics/slot/foot");
         /**
-         * Alien / non-dexterous hand prosthetics subject to the opposite-hand dexterity rule.
+         * Alien / non-dexterous combat hand prosthetics.
          */
         public static final TagKey<Item> PROSTHETICS_ALIEN_HAND = tag("prosthetics/alien_hand");
         public static final TagKey<Item> MECH_TOOL_HANDS = tag("prosthetics/mech_tool_hands");
         public static final TagKey<Item> CRAFTED_PROSTHETICS = tag("prosthetics/crafted");
         public static final TagKey<Item> NO_INTERFACE_ARM = tag("prosthetics/no_interface_arm");
+
+        // Capability-granting tags
+        /**
+         * Prosthetics or shoulder/torso organs (e.g. shoulder auxiliary servo arm, neural tendril)
+         * that grant {@link com.lsobodymod.api.BodyCapability#FINE_MANIPULATION}.
+         */
+        public static final TagKey<Item> PROVIDES_FINE_MANIPULATION = tag("capabilities/fine_manipulation");
 
         // Organs (nature)
         public static final TagKey<Item> ORGANS_BIO = tag("organs/bio");
@@ -55,6 +62,7 @@ public final class ModTags {
         public static final TagKey<Item> ORGAN_CORE_PRIMARY = tag("organs/slot/core/primary");
         public static final TagKey<Item> ORGAN_CORE_SECONDARY = tag("organs/slot/core/secondary");
         public static final TagKey<Item> BIO_STABILIZERS = tag("bio_stabilizers");
+        public static final TagKey<Item> BIOMANCY_NUTRIENTS = tag("biomancy_nutrients");
 
         private static TagKey<Item> tag(String path) {
             return ItemTags.create(new ResourceLocation(LSOBodyMod.MODID, path));

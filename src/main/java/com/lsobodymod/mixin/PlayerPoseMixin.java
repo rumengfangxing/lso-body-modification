@@ -11,8 +11,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Forces {@link Pose#SWIMMING} (crawling) when both legs are non-functional,
- * and disables fluid current pushing when {@code anchored_heavy_foot} is equipped.
+ * Forces {@link Pose#SWIMMING} (crawling) when both legs are non-functional and no alternative
+ * {@link com.lsobodymod.api.BodyCapability#LOCOMOTION_SUPPORT} is active, without clobbering
+ * third-party pose mods.
  */
 @Mixin(Player.class)
 public class PlayerPoseMixin {
@@ -21,12 +22,16 @@ public class PlayerPoseMixin {
     private void lsobodymod$forceCrawlPose(CallbackInfo ci) {
         Player self = (Player) (Object) this;
         if (LimbMobilityHandler.mustCrawl(self)) {
-            self.setForcedPose(Pose.SWIMMING);
+            if (self.getForcedPose() != Pose.SWIMMING) {
+                self.setForcedPose(Pose.SWIMMING);
+            }
             self.setPose(Pose.SWIMMING);
             self.getPersistentData().putBoolean(LimbMobilityHandler.TAG_FORCED_CRAWL, true);
             ci.cancel();
         } else if (self.getPersistentData().getBoolean(LimbMobilityHandler.TAG_FORCED_CRAWL)) {
-            self.setForcedPose(null);
+            if (self.getForcedPose() == Pose.SWIMMING) {
+                self.setForcedPose(null);
+            }
             self.getPersistentData().remove(LimbMobilityHandler.TAG_FORCED_CRAWL);
         }
     }

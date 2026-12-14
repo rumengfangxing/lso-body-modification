@@ -1,0 +1,23 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "biomancy:nutrient_paste",
+      "required": false
+    },
+    {
+      "id": "biomancy:nutrient_bar",
+      "required": false
+    },
+    {
+      "id": "biomancy:flesh_bits",
+      "required": false
+    },
+    {
+      "id": "create_biofactory:nutrients_fluid_bucket",
+      "required": false
+    },
+    "minecraft:rotten_flesh",
+    "minecraft:fermented_spider_eye"
+  ]
+}

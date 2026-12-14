@@ -1,5 +1,6 @@
 package com.lsobodymod.network;
 
+import com.lsobodymod.LSOBodyMod;
 import com.lsobodymod.api.InterfaceSlot;
 import com.lsobodymod.api.ProstheticSlot;
 import com.lsobodymod.capability.BodyModificationProvider;
@@ -13,11 +14,15 @@ import net.minecraftforge.network.NetworkHooks;
 import sfiomn.legendarysurvivaloverhaul.api.bodydamage.BodyPartEnum;
 
 import javax.annotation.Nullable;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 /**
  * C2S packet for {@code PLAYER LIMBS} GUI actions: opening the server-backed menu,
- * toggling ★ star-marks, installing/stripping prosthetics/interfaces/organs, and quick care.
+ * toggling ★ star-marks, toggling per-slot vanity visibility, installing/stripping
+ * prosthetics/interfaces/organs, and quick care.
  */
 public class GuiActionPacket {
     public enum Action {
@@ -34,8 +39,12 @@ public class GuiActionPacket {
         CARE_WRENCH_REPAIR,
         CARE_RECHARGE,
         TOGGLE_AMPUTATED_OVERLAY,
-        FEED_ORGAN_RESOURCE
+        FEED_ORGAN_RESOURCE,
+        TOGGLE_VANITY_SLOT
     }
+
+    private static final Map<UUID, Long> LAST_ACTION_MS = new ConcurrentHashMap<>();
+    private static final long MIN_ACTION_INTERVAL_MS = 40L;
 
     private final Action action;
     @Nullable
@@ -65,6 +74,10 @@ public class GuiActionPacket {
 
     public static GuiActionPacket toggleAmputatedOverlay() {
         return new GuiActionPacket(Action.TOGGLE_AMPUTATED_OVERLAY, null, null, null);
+    }
+
+    public static GuiActionPacket toggleVanitySlot(ProstheticSlot slot) {
+        return new GuiActionPacket(Action.TOGGLE_VANITY_SLOT, slot != null ? slot.getBodyPart() : null, slot, null);
     }
 
     public static GuiActionPacket ofLimb(Action action, ProstheticSlot slot) {
@@ -108,57 +121,83 @@ public class GuiActionPacket {
     public void handle(Supplier<NetworkEvent.Context> ctxSupplier) {
         NetworkEvent.Context ctx = ctxSupplier.get();
         ServerPlayer player = ctx.getSender();
-        if (player != null && action != null) {
-            if (action == Action.OPEN_SCREEN) {
-                if (player.isAlive() && !player.isSpectator()) {
-                    BodyModificationProvider.get(player).ifPresent(cap ->
-                            ModNetwork.sendToPlayer(player, new SyncBodyModificationPacket(player.getId(), cap.serializeNBT())));
-                    NetworkHooks.openScreen(player, new SimpleMenuProvider(
-                            (containerId, inv, p) -> new PlayerLimbsMenu(containerId, inv),
-                            Component.translatable("screen.lsobodymod.player_limbs")
-                    ));
-                }
-            } else if (player.containerMenu instanceof PlayerLimbsMenu menu) {
-                if (action == Action.TOGGLE_AMPUTATED_OVERLAY) {
-                    BodyModificationProvider.get(player).ifPresent(cap -> {
-                        cap.setShowAmputatedOverlay(!cap.isShowAmputatedOverlay());
-                        PlayerLimbsMenu.syncCapability(player, cap);
-                    });
-                } else if (action == Action.TOGGLE_STAR_MARK && bodyPart != null) {
-                    BodyModificationProvider.get(player).ifPresent(cap -> {
-                        long gameTime = player.level().getGameTime();
-                        if (cap.isInCombatLock(gameTime)) {
-                            long ticksLeft = cap.getCombatLockUntilGameTime() - gameTime;
-                            int seconds = Math.max(1, (int) Math.ceil(ticksLeft / 20.0));
-                            player.displayClientMessage(Component.translatable("message.lsobodymod.combat_locked", seconds), true);
-                            return;
-                        }
-                        boolean next = !cap.isStarMarked(bodyPart);
-                        if (cap.setStarMarked(bodyPart, next)) {
-                            ModNetwork.sendToTrackingAndSelf(player, new SyncBodyModificationPacket(player.getId(), cap.serializeNBT()));
-                            cap.setDirty(false);
-                        } else {
-                            player.displayClientMessage(Component.translatable("message.lsobodymod.star_mark_limit", cap.getMaxStarMarks()), true);
-                        }
-                    });
-                } else {
-                    switch (action) {
-                        case INSTALL_PROSTHETIC -> menu.handleInstallProsthetic(player, prostheticSlot);
-                        case INSTALL_INTERFACE -> menu.handleInstallInterface(player, interfaceSlot);
-                        case INSTALL_ORGAN -> menu.handleInstallOrgan(player, interfaceSlot);
-                        case STRIP_LIMB -> menu.handleStripLimb(player, prostheticSlot);
-                        case REMOVE_INTERFACE -> menu.handleRemoveInterface(player, interfaceSlot);
-                        case REMOVE_ORGAN -> menu.handleRemoveOrgan(player, interfaceSlot);
-                        case CARE_BANDAGE -> menu.handleCareBandage(player, bodyPart);
-                        case CARE_STABILIZE -> menu.handleCareStabilize(player, prostheticSlot, interfaceSlot);
-                        case CARE_WRENCH_REPAIR -> menu.handleCareWrenchRepair(player, prostheticSlot);
-                        case CARE_RECHARGE -> menu.handleCareRecharge(player, prostheticSlot, interfaceSlot);
-                        case FEED_ORGAN_RESOURCE -> menu.handleFeedOrganResource(player, interfaceSlot);
-                        default -> {
-                        }
+        if (player == null || action == null) {
+            ctx.setPacketHandled(true);
+            return;
+        }
+        if (!player.isAlive() || player.isSpectator()) {
+            LSOBodyMod.LOGGER.debug("[GuiActionPacket] Ignored {} for {} (dead or spectator)", action, player.getGameProfile().getName());
+            ctx.setPacketHandled(true);
+            return;
+        }
+
+        long now = System.currentTimeMillis();
+        Long last = LAST_ACTION_MS.get(player.getUUID());
+        if (last != null && now - last < MIN_ACTION_INTERVAL_MS && action != Action.OPEN_SCREEN) {
+            ctx.setPacketHandled(true);
+            return;
+        }
+        LAST_ACTION_MS.put(player.getUUID(), now);
+
+        if (action == Action.OPEN_SCREEN) {
+            if (player.containerMenu instanceof PlayerLimbsMenu) {
+                LSOBodyMod.LOGGER.debug("[GuiActionPacket] Ignored duplicate OPEN_SCREEN for {}", player.getGameProfile().getName());
+                ctx.setPacketHandled(true);
+                return;
+            }
+            BodyModificationProvider.get(player).ifPresent(cap ->
+                    ModNetwork.sendToPlayer(player, new SyncBodyModificationPacket(player.getId(), cap.serializeNBT())));
+            NetworkHooks.openScreen(player, new SimpleMenuProvider(
+                    (containerId, inv, p) -> new PlayerLimbsMenu(containerId, inv),
+                    Component.translatable("screen.lsobodymod.player_limbs")
+            ));
+        } else if (player.containerMenu instanceof PlayerLimbsMenu menu && menu.stillValid(player)) {
+            if (action == Action.TOGGLE_AMPUTATED_OVERLAY) {
+                BodyModificationProvider.get(player).ifPresent(cap -> {
+                    cap.setShowAmputatedOverlay(!cap.isShowAmputatedOverlay());
+                    PlayerLimbsMenu.syncCapability(player, cap);
+                });
+            } else if (action == Action.TOGGLE_VANITY_SLOT && prostheticSlot != null) {
+                BodyModificationProvider.get(player).ifPresent(cap -> {
+                    cap.setSlotVanityHidden(prostheticSlot, !cap.isSlotVanityHidden(prostheticSlot));
+                    PlayerLimbsMenu.syncCapability(player, cap);
+                });
+            } else if (action == Action.TOGGLE_STAR_MARK && bodyPart != null) {
+                BodyModificationProvider.get(player).ifPresent(cap -> {
+                    if (cap.isInCombatLock()) {
+                        int seconds = Math.max(1, (int) Math.ceil(cap.getCombatLockTicks() / 20.0));
+                        player.displayClientMessage(Component.translatable("message.lsobodymod.combat_locked", seconds), true);
+                        return;
+                    }
+                    boolean next = !cap.isStarMarked(bodyPart);
+                    if (cap.setStarMarked(bodyPart, next)) {
+                        ModNetwork.sendToTrackingAndSelf(player, new SyncBodyModificationPacket(player.getId(), cap.serializeNBT()));
+                        cap.setDirty(false);
+                    } else {
+                        player.displayClientMessage(Component.translatable("message.lsobodymod.star_mark_limit", cap.getMaxStarMarks()), true);
+                    }
+                });
+            } else {
+                switch (action) {
+                    case INSTALL_PROSTHETIC -> menu.handleInstallProsthetic(player, prostheticSlot);
+                    case INSTALL_INTERFACE -> menu.handleInstallInterface(player, interfaceSlot);
+                    case INSTALL_ORGAN -> menu.handleInstallOrgan(player, interfaceSlot);
+                    case STRIP_LIMB -> menu.handleStripLimb(player, prostheticSlot);
+                    case REMOVE_INTERFACE -> menu.handleRemoveInterface(player, interfaceSlot);
+                    case REMOVE_ORGAN -> menu.handleRemoveOrgan(player, interfaceSlot);
+                    case CARE_BANDAGE -> menu.handleCareBandage(player, bodyPart);
+                    case CARE_STABILIZE -> menu.handleCareStabilize(player, prostheticSlot, interfaceSlot);
+                    case CARE_WRENCH_REPAIR -> menu.handleCareWrenchRepair(player, prostheticSlot);
+                    case CARE_RECHARGE -> menu.handleCareRecharge(player, prostheticSlot, interfaceSlot);
+                    case FEED_ORGAN_RESOURCE -> menu.handleFeedOrganResource(player, interfaceSlot);
+                    default -> {
                     }
                 }
             }
+        } else {
+            LSOBodyMod.LOGGER.debug("[GuiActionPacket] Dropped {} for {}: active containerMenu is {}",
+                    action, player.getGameProfile().getName(),
+                    player.containerMenu != null ? player.containerMenu.getClass().getSimpleName() : "null");
         }
         ctx.setPacketHandled(true);
     }

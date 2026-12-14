@@ -12,8 +12,9 @@ import java.util.Set;
  * <ul>
  *     <li>LSO {@link BodyPartEnum} star-mark (★) absorption protection slots</li>
  *     <li>8 {@link ProstheticSlot} limb states</li>
- *     <li>Extensible {@link InterfaceSlot} organ & interface mounts</li>
- *     <li>Combat-lock timestamp and sync dirty tracking</li>
+ *     <li>Extensible {@link InterfaceSlot} organ &amp; interface mounts</li>
+ *     <li>Relative combat-lock &amp; repair cooldown ticks (dimension-safe)</li>
+ *     <li>Per-slot vanity visibility preferences and sync dirty tracking</li>
  * </ul>
  */
 public interface IBodyModificationCapability {
@@ -24,12 +25,6 @@ public interface IBodyModificationCapability {
 
     boolean isStarMarked(BodyPartEnum part);
 
-    /**
-     * Marks or unmarks a {@link BodyPartEnum} with ★ protection.
-     * Respects {@link #getMaxStarMarks()} when adding a new mark.
-     *
-     * @return true if the operation succeeded (or state already matched)
-     */
     boolean setStarMarked(BodyPartEnum part, boolean marked);
 
     void clearStarMarks();
@@ -38,11 +33,6 @@ public interface IBodyModificationCapability {
 
     void setMaxStarMarks(int maxStarMarks);
 
-    /**
-     * Resolves the effective {@link LimbTrackType} for an LSO {@link BodyPartEnum}.
-     * For {@code HEAD} and {@code CHEST}, returns {@link LimbTrackType#NATIVE_FLESH}.
-     * For limbs, resolves from the primary prosthetic slot (arm/leg/foot).
-     */
     LimbTrackType getBodyPartTrack(BodyPartEnum part);
 
     // --- Prosthetic slots (8) ---
@@ -63,15 +53,32 @@ public interface IBodyModificationCapability {
 
     SlotContext getSlotContext(InterfaceSlot slot);
 
-    // --- Combat lock ---
+    // --- Combat lock (relative countdown ticks — immune to client/server clock skew & dimension changes) ---
 
+    int getCombatLockTicks();
+
+    void setCombatLockTicks(int ticks);
+
+    /** Decrements relative cooldown ticks silently on tick without forcing full NBT broadcast. */
+    void decrementCooldownTicksSilent();
+
+    /**
+     * Backwards-compatible check. Ignores absolute {@code currentGameTime} and checks relative
+     * {@link #getCombatLockTicks()} so cross-dimension / client clock skew can never false-lock stripping.
+     */
+    default boolean isInCombatLock(long currentGameTime) {
+        return getCombatLockTicks() > 0;
+    }
+
+    default boolean isInCombatLock() {
+        return getCombatLockTicks() > 0;
+    }
+
+    /** Legacy accessor retained for compatibility; prefer {@link #getCombatLockTicks()}. */
     long getCombatLockUntilGameTime();
 
+    /** Legacy mutator retained for compatibility; prefer {@link #setCombatLockTicks(int)}. */
     void setCombatLockUntilGameTime(long gameTime);
-
-    default boolean isInCombatLock(long currentGameTime) {
-        return currentGameTime < getCombatLockUntilGameTime();
-    }
 
     // --- Saved main arm (for alien hand offhand lock) ---
 
@@ -83,11 +90,17 @@ public interface IBodyModificationCapability {
 
     void setMainArmForced(boolean forced);
 
-    // --- Visual overlay preferences ---
+    // --- Visual overlay & vanity preferences ---
 
     boolean isShowAmputatedOverlay();
 
     void setShowAmputatedOverlay(boolean show);
+
+    Set<ProstheticSlot> getHiddenVanitySlots();
+
+    boolean isSlotVanityHidden(ProstheticSlot slot);
+
+    void setSlotVanityHidden(ProstheticSlot slot, boolean hidden);
 
     // --- Mechanical / Create / Skill buffers & state ---
 
@@ -135,11 +148,16 @@ public interface IBodyModificationCapability {
 
     void setToolHandAnimTicks(int animTicks);
 
-    /** Decrements toolHandAnimTicks by 1 locally without triggering a full network NBT sync. */
     void decrementToolHandAnimTicksSilent();
 
+    int getWrenchRepairCooldownTicks();
+
+    void setWrenchRepairCooldownTicks(int ticks);
+
+    /** Legacy accessor retained for compatibility; prefer {@link #getWrenchRepairCooldownTicks()}. */
     long getLastWrenchRepairTick();
 
+    /** Legacy mutator retained for compatibility; prefer {@link #setWrenchRepairCooldownTicks(int)}. */
     void setLastWrenchRepairTick(long gameTime);
 
     // --- Sync & serialization ---

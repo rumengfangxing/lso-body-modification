@@ -1,0 +1,54 @@
+{
+  "surgery.install_mech": {
+    "subtitle": "subtitles.lsobodymod.surgery.install_mech",
+    "sounds": [
+      { "name": "minecraft:block/smithing_table/smithing_table1", "volume": 0.85, "pitch": 1.15 },
+      { "name": "minecraft:block/piston/in", "volume": 0.7, "pitch": 1.35 }
+    ]
+  },
+  "surgery.install_bio": {
+    "subtitle": "subtitles.lsobodymod.surgery.install_bio",
+    "sounds": [
+      { "name": "minecraft:block/slime/squish1", "volume": 0.9, "pitch": 0.75 },
+      { "name": "minecraft:block/honeyblock/slide1", "volume": 0.75, "pitch": 0.85 }
+    ]
+  },
+  "surgery.strip_flesh": {
+    "subtitle": "subtitles.lsobodymod.surgery.strip_flesh",
+    "sounds": [
+      { "name": "minecraft:entity/player/hurt/flesh1", "volume": 1.0, "pitch": 0.72 },
+      { "name": "minecraft:block/slime/squish2", "volume": 0.85, "pitch": 0.65 }
+    ]
+  },
+  "surgery.strip_mech": {
+    "subtitle": "subtitles.lsobodymod.surgery.strip_mech",
+    "sounds": [
+      { "name": "minecraft:block/anvil/use", "volume": 0.65, "pitch": 1.4 },
+      { "name": "minecraft:block/piston/out", "volume": 0.8, "pitch": 1.25 }
+    ]
+  },
+  "mech.servo_whirr": {
+    "subtitle": "subtitles.lsobodymod.mech.servo_whirr",
+    "sounds": [
+      { "name": "minecraft:block/piston/in", "volume": 0.5, "pitch": 1.6 }
+    ]
+  },
+  "mech.pneumatic_hiss": {
+    "subtitle": "subtitles.lsobodymod.mech.pneumatic_hiss",
+    "sounds": [
+      { "name": "minecraft:random/fizz", "volume": 0.65, "pitch": 1.45 }
+    ]
+  },
+  "mech.overload_spark": {
+    "subtitle": "subtitles.lsobodymod.mech.overload_spark",
+    "sounds": [
+      { "name": "minecraft:entity/lightning_bolt/impact1", "volume": 0.4, "pitch": 1.8 }
+    ]
+  },
+  "bio.organ_pulse": {
+    "subtitle": "subtitles.lsobodymod.bio.organ_pulse",
+    "sounds": [
+      { "name": "minecraft:mob/warden/heartbeat1", "volume": 0.55, "pitch": 1.15 }
+    ]
+  }
+}

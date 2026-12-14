@@ -1,6 +1,11 @@
 package com.lsobodymod.menu;
 
+import com.lsobodymod.LSOBodyMod;
+import com.lsobodymod.api.BodyModApi;
 import com.lsobodymod.api.IBodyModificationCapability;
+import com.lsobodymod.api.IBodyPartBehavior;
+import com.lsobodymod.compat.biomancy.BiomancyIntegrationBridge;
+import com.lsobodymod.registry.ModSounds;
 import com.lsobodymod.api.IScaledMechProsthetic;
 import com.lsobodymod.api.InterfaceNature;
 import com.lsobodymod.api.InterfaceSlot;
@@ -384,6 +389,13 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
                 FluidSacHandler.onInstallFluidSac(cap, toInstall);
             }
 
+            IBodyPartBehavior installedBehavior = BodyModApi.getPartBehavior(toInstall);
+            if (installedBehavior != null) {
+                installedBehavior.onInstalled(player, cap, null, slot, toInstall);
+            }
+            player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                    toInstall.is(ModTags.Items.ORGANS_BIO) ? ModSounds.SURGERY_INSTALL_BIO.get() : ModSounds.SURGERY_INSTALL_MECH.get(),
+                    SoundSource.PLAYERS, 0.75f, 1.05f);
             PowerAndCoreLogic.recomputePowerState(player, cap);
             if (toInstall.getItem() instanceof ElectricCoreItem electric) {
                 int itemFe = ElectricCoreItem.getStoredFe(toInstall);
@@ -453,15 +465,22 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
 
             if (bioOrNative) {
                 // Native flesh or bio-prosthetic stripping deals self-harm damage without triggering combat lock.
+                int savedLockTicks = cap.getCombatLockTicks();
                 long savedCombatLock = cap.getCombatLockUntilGameTime();
+                player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                        ModSounds.SURGERY_STRIP_FLESH.get(), SoundSource.PLAYERS, 0.85f, 1.0f);
                 player.hurt(player.damageSources().generic(), STRIP_SELF_HARM_HP);
                 BodyDamageUtil.hurtBodyPart(player, slot.getBodyPart(), STRIP_SELF_HARM_LIMB);
+                cap.setCombatLockTicks(savedLockTicks);
                 cap.setCombatLockUntilGameTime(savedCombatLock);
                 if (player.isAlive()) {
                     player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 200, 1));
                     player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 200, 0));
                     player.addEffect(new MobEffectInstance(MobEffects.POISON, 100, 0));
                 }
+            } else {
+                player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                        ModSounds.SURGERY_STRIP_MECH.get(), SoundSource.PLAYERS, 0.8f, 1.0f);
             }
 
             PowerAndCoreLogic.recomputePowerState(player, cap);
@@ -501,6 +520,10 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
                 return;
             }
             ItemStack oldOrgan = extractMountedOrganForReturn(cap, mount);
+            IBodyPartBehavior removedBehavior = BodyModApi.getPartBehavior(oldOrgan);
+            if (removedBehavior != null) {
+                removedBehavior.onRemoved(player, cap, null, slot, oldOrgan);
+            }
             returnStackToPlayer(player, oldOrgan);
             mount.setOrganStack(ItemStack.EMPTY);
             mount.setMaxLocalEnergy(0.0f);
@@ -561,6 +584,14 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
                         syncCapability(player, cap);
                         return;
                     }
+                    float nutrientGain = BiomancyIntegrationBridge.consumeOneNutrient(player);
+                    if (nutrientGain > 0.0f) {
+                        limb.setStability(limb.getStability() + nutrientGain);
+                        player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                                ModSounds.SURGERY_INSTALL_BIO.get(), SoundSource.PLAYERS, 0.65f, 1.1f);
+                        syncCapability(player, cap);
+                        return;
+                    }
                     if (!PowerAndCoreLogic.trySynergizeBioStability(player, cap, slot, 15.0f, 2)) {
                         player.displayClientMessage(Component.translatable("message.lsobodymod.stabilize_failed"), true);
                         return;
@@ -579,6 +610,14 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
                         mount.setLocalStability(mount.getLocalStability() + serumGain);
                         player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                                 SoundEvents.BREWING_STAND_BREW, SoundSource.PLAYERS, 0.65f, 1.15f);
+                        syncCapability(player, cap);
+                        return;
+                    }
+                    float nutrientGain = BiomancyIntegrationBridge.consumeOneNutrient(player);
+                    if (nutrientGain > 0.0f) {
+                        mount.setLocalStability(mount.getLocalStability() + nutrientGain);
+                        player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                                ModSounds.SURGERY_INSTALL_BIO.get(), SoundSource.PLAYERS, 0.65f, 1.1f);
                         syncCapability(player, cap);
                         return;
                     }
@@ -637,8 +676,7 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
             if (checkCombatLocked(player, cap)) {
                 return;
             }
-            long gameTime = player.level().getGameTime();
-            if (gameTime - cap.getLastWrenchRepairTick() < WRENCH_REPAIR_COOLDOWN_TICKS) {
+            if (cap.getWrenchRepairCooldownTicks() > 0) {
                 return;
             }
             LimbState limb = cap.getLimbState(slot);
@@ -666,7 +704,8 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
                 player.displayClientMessage(Component.translatable("message.lsobodymod.wrench_or_ingot_required"), true);
                 return;
             }
-            cap.setLastWrenchRepairTick(gameTime);
+            cap.setWrenchRepairCooldownTicks((int) WRENCH_REPAIR_COOLDOWN_TICKS);
+            cap.setLastWrenchRepairTick(player.level().getGameTime());
             limb.setStructuralDurability(limb.getStructuralDurability() + repairAmount);
             syncCapability(player, cap);
         });
@@ -908,11 +947,11 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
     // --- Helpers ---
 
     private boolean checkCombatLocked(ServerPlayer player, IBodyModificationCapability cap) {
-        long gameTime = player.level().getGameTime();
-        if (cap.isInCombatLock(gameTime)) {
-            long ticksLeft = cap.getCombatLockUntilGameTime() - gameTime;
+        if (cap.isInCombatLock()) {
+            int ticksLeft = cap.getCombatLockTicks();
             int seconds = Math.max(1, (int) Math.ceil(ticksLeft / 20.0));
             player.displayClientMessage(Component.translatable("message.lsobodymod.combat_locked", seconds), true);
+            LSOBodyMod.LOGGER.debug("[PlayerLimbsMenu] Action blocked by combatLockTicks={} for {}", ticksLeft, player.getGameProfile().getName());
             return true;
         }
         return false;

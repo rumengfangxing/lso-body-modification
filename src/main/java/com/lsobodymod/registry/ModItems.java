@@ -219,6 +219,16 @@ public final class ModItems {
             () -> new ShoulderExhaustVentItem(new Item.Properties().stacksTo(1))
     );
 
+    public static final RegistryObject<Item> MECH_SHOULDER_AUX_ARM = LSOBodyMod.ITEMS.register(
+            "mech_shoulder_aux_arm",
+            () -> new MechOrganItem(
+                    new Item.Properties().stacksTo(1),
+                    "tooltip.lsobodymod.mech_shoulder_aux_arm",
+                    ChatFormatting.AQUA,
+                    false
+            )
+    );
+
     public static final RegistryObject<Item> SHOULDER_RIVET_GUN = LSOBodyMod.ITEMS.register(
             "shoulder_rivet_gun",
             () -> new MechOrganItem(
@@ -337,6 +347,16 @@ public final class ModItems {
     );
 
     // Biological Modification Line (Base prosthetics, bionic interface, anti-rejection serum, & 11 organ prototypes)
+    public static final RegistryObject<Item> BIO_SHOULDER_AUX_TENDRIL = LSOBodyMod.ITEMS.register(
+            "bio_shoulder_aux_tendril",
+            () -> new MechOrganItem(
+                    new Item.Properties().stacksTo(1),
+                    "tooltip.lsobodymod.bio_shoulder_aux_tendril",
+                    ChatFormatting.LIGHT_PURPLE,
+                    false
+            )
+    );
+
     public static final RegistryObject<Item> BIONIC_INTERFACE_NODE = LSOBodyMod.ITEMS.register(
             "bionic_interface_node",
             () -> new BionicInterfaceItem(new Item.Properties().stacksTo(1))

@@ -1,6 +1,8 @@
 package com.lsobodymod.logic;
 
 import com.lsobodymod.LSOBodyMod;
+import com.lsobodymod.api.BodyCapability;
+import com.lsobodymod.api.BodyModApi;
 import com.lsobodymod.api.IBodyModificationCapability;
 import com.lsobodymod.api.LimbState;
 import com.lsobodymod.api.LimbTrackType;
@@ -68,7 +70,7 @@ public final class LimbMobilityHandler {
             functionalLegs++;
         }
 
-        if (functionalLegs >= 2) {
+        if (functionalLegs >= 2 || BodyModApi.collectCapabilities(player, cap).contains(BodyCapability.LOCOMOTION_SUPPORT)) {
             return MobilityTier.FULL;
         }
         if (functionalLegs == 1) {
@@ -124,15 +126,7 @@ public final class LimbMobilityHandler {
             player.setSprinting(false);
         }
 
-        CompoundTag data = player.getPersistentData();
-        if (mustCrawl(player)) {
-            player.setForcedPose(Pose.SWIMMING);
-            player.setPose(Pose.SWIMMING);
-            data.putBoolean(TAG_FORCED_CRAWL, true);
-        } else if (data.getBoolean(TAG_FORCED_CRAWL)) {
-            player.setForcedPose(null);
-            data.remove(TAG_FORCED_CRAWL);
-        }
+        // Pose enforcement is handled exclusively in PlayerPoseMixin#updatePlayerPose with state-locking.
     }
 
     @SubscribeEvent
