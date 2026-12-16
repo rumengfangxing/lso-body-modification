@@ -33,6 +33,16 @@ public interface IBodyTrackDefinition {
         return false;
     }
 
+    /** Whether parts in this track consume mechanical power (used by HUD & power-bus checks). */
+    default boolean usesMechanicalPower() {
+        return requiresWrenchToStrip();
+    }
+
+    /** Whether parts in this track use biological stability / nutrient metabolism (used by HUD checks). */
+    default boolean usesBiologicalStability() {
+        return requiresPurification();
+    }
+
     static IBodyTrackDefinition simple(ResourceLocation id,
                                        Component displayName,
                                        int primaryColorArgb,
