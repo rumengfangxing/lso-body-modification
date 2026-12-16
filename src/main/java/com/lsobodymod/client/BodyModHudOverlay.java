@@ -10,6 +10,7 @@ import com.lsobodymod.api.OrganMountState;
 import com.lsobodymod.api.ProstheticSlot;
 import com.lsobodymod.capability.BodyModificationProvider;
 import com.lsobodymod.registry.ModItems;
+import com.lsobodymod.registry.ModTags;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -69,11 +70,12 @@ public final class BodyModHudOverlay {
             if (mount.hasInterface() || mount.hasOrgan()) {
                 hasAnyMod = true;
                 if (mount.hasOrgan()) {
-                    var track = BodyModApi.resolveTrackForStack(mount.getOrganStack(), null);
-                    if (track != null && track.usesMechanicalPower()) {
+                    var organStack = mount.getOrganStack();
+                    var track = BodyModApi.resolveTrackForStack(organStack, null);
+                    if (organStack.is(ModTags.Items.ORGANS_MECH) || (track != null && track.requiresWrenchToStrip())) {
                         hasMech = true;
                     }
-                    if (track != null && track.usesBiologicalStability()) {
+                    if (organStack.is(ModTags.Items.ORGANS_BIO) || (track != null && !track.requiresWrenchToStrip() && !BodyModApi.TRACK_NATIVE.equals(track.getId()))) {
                         hasBio = true;
                         minBioStability = Math.min(minBioStability, mount.getLocalStability());
                     }
@@ -93,8 +95,6 @@ public final class BodyModHudOverlay {
         }
 
         Font font = mc.font;
-        int x = 8;
-        int y = 8;
         int width = 114;
 
         boolean hasFine = BodyModApi.hasFineManipulation(player, cap);
@@ -117,6 +117,8 @@ public final class BodyModHudOverlay {
         }
 
         int height = 6 + rows * 11;
+        int x = Math.min(screenWidth - width - 6, screenWidth / 2 + 98);
+        int y = Math.max(6, screenHeight - height - 6);
         int borderColor = hasMech && !hasBio ? 0xCC4CC9F0 : (hasBio && !hasMech ? 0xCCD94A5A : 0xCCD49A3A);
         g.fill(x, y, x + width, y + height, 0xA8141820);
         g.renderOutline(x, y, width, height, borderColor);

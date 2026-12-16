@@ -217,7 +217,8 @@ public final class SlotCompatibilityValidator {
         if (!isBioOrgan && !isMechOrgan) {
             return false;
         }
-        if (isBioOrgan && (!organStack.hasTag() || !organStack.getTag().getBoolean("lsobodymod_purified"))) {
+        if (isBioOrgan && organStack.getItem() instanceof com.lsobodymod.item.BioOrganItem
+                && (!organStack.hasTag() || !organStack.getTag().getBoolean("lsobodymod_purified"))) {
             return false;
         }
         if (nature == InterfaceNature.MECHANICAL && !isMechOrgan) {

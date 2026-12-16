@@ -410,35 +410,34 @@ public class PlayerLimbsScreen extends AbstractContainerScreen<PlayerLimbsMenu> 
         g.fill(x0 + 154, y0 + 21, x0 + 344, y0 + 127, panelBg);
         drawBorder(g, x0 + 154, y0 + 21, 190, 106, accentCol);
 
-        // Top header: selected part, Vanity eye toggle (298..316), & ★ toggle button (318..340)
+        // Top header: selected part (leaves top-right clear for Inventory Profiles Next / Quark sort buttons)
         Component partName = getPartDisplayName(selectedRegion);
-        float headerMaxW = selectedRegion.prostheticSlot != null ? 136.0f : 156.0f;
-        drawFittedText(g, partName, px, y0 + 4.0f, headerMaxW, 12.0f, 0.65f, 1.0f, 0xFF404040);
+        drawFittedText(g, partName, px, y0 + 4.0f, 130.0f, 12.0f, 0.65f, 1.0f, 0xFF404040);
+
+        // Dark surgical header row (y = 23..36): status left, Vanity [V]/[H] (296..314), & ★ toggle (317..339)
+        if (combatLocked) {
+            int sec = Math.max(1, (int) Math.ceil(cap.getCombatLockTicks() / 20.0));
+            Component lockText = Component.translatable("gui.lsobodymod.combat_locked", sec);
+            drawFittedText(g, lockText, x0 + 160.0f, y0 + 24.0f, 132.0f, 10.0f, 0.65f, 0.85f, 0xFFFFFFFF);
+        } else {
+            Component readyText = Component.translatable("gui.lsobodymod.surgery_ready");
+            drawFittedText(g, readyText, x0 + 160.0f, y0 + 24.0f, 132.0f, 10.0f, 0.65f, 0.85f, 0xFF7CE8A0);
+        }
 
         if (selectedRegion.prostheticSlot != null) {
             boolean vanityHidden = cap != null && cap.isSlotVanityHidden(selectedRegion.prostheticSlot);
-            int vBtnX = x0 + 298;
-            int vBtnY = y0 + 5;
-            boolean vHover = relMouseX >= 298 && relMouseX < 316 && relMouseY >= 5 && relMouseY < 18;
+            int vBtnX = x0 + 296;
+            int vBtnY = y0 + 23;
+            boolean vHover = relMouseX >= 296 && relMouseX < 314 && relMouseY >= 23 && relMouseY < 36;
             g.fill(vBtnX, vBtnY, vBtnX + 18, vBtnY + 13, vanityHidden ? 0xFF3A2424 : (vHover ? 0xFF354557 : 0xFF232D38));
             drawBorder(g, vBtnX, vBtnY, 18, 13, vanityHidden ? 0xFFCC5555 : accentCol);
             g.drawString(this.font, vanityHidden ? "H" : "V", vBtnX + 6, vBtnY + 3, vanityHidden ? 0xFFFF8888 : 0xFFDCEEF8, false);
         }
 
         boolean isStarred = cap != null && cap.isStarMarked(selectedRegion.bodyPart);
-        int starBtnX = x0 + 318;
-        int starBtnY = y0 + 5;
+        int starBtnX = x0 + 317;
+        int starBtnY = y0 + 23;
         g.blit(TEX_STAR_MARK_FRAME, starBtnX, starBtnY, isStarred ? 24 : 0, 32, 22, 13, 128, 128);
-
-        // Combat lock status text centered inside (157, 25, 182x10)
-        if (combatLocked) {
-            int sec = Math.max(1, (int) Math.ceil(cap.getCombatLockTicks() / 20.0));
-            Component lockText = Component.translatable("gui.lsobodymod.combat_locked", sec);
-            drawFittedCenteredText(g, lockText, x0 + 161.0f, y0 + 25.0f, 174.0f, 10.0f, 0.65f, 0.8f, 0xFFFFFFFF);
-        } else {
-            Component readyText = Component.translatable("gui.lsobodymod.surgery_ready");
-            drawFittedCenteredText(g, readyText, x0 + 161.0f, y0 + 25.0f, 174.0f, 10.0f, 0.65f, 0.8f, 0xFF7CE8A0);
-        }
 
         // Interface slot selector tabs for selected part
         List<InterfaceSlot> availableIfaces = getInterfaceSlotsFor(selectedRegion);
@@ -834,7 +833,7 @@ public class PlayerLimbsScreen extends AbstractContainerScreen<PlayerLimbsMenu> 
         }
 
         // 0c. Right-panel header [V]/[H] per-slot Vanity visibility toggle (298, 5, 18x13)
-        if (button == 0 && selectedRegion.prostheticSlot != null && relX >= 298 && relX < 316 && relY >= 5 && relY < 18) {
+        if (button == 0 && selectedRegion.prostheticSlot != null && relX >= 296 && relX < 314 && relY >= 23 && relY < 36) {
             ModNetwork.sendToServer(GuiActionPacket.toggleVanitySlot(selectedRegion.prostheticSlot));
             return true;
         }
@@ -855,7 +854,7 @@ public class PlayerLimbsScreen extends AbstractContainerScreen<PlayerLimbsMenu> 
         }
 
         // 2. ★ Star-mark toggle button (318, 5, 22x13)
-        if (button == 0 && relX >= 318 && relX < 340 && relY >= 5 && relY < 18) {
+        if (button == 0 && relX >= 317 && relX < 339 && relY >= 23 && relY < 36) {
             ModNetwork.sendToServer(GuiActionPacket.toggleStarMark(selectedRegion.bodyPart));
             return true;
         }
