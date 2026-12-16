@@ -834,6 +834,11 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
             applyBoneAnimation(bone, snap, ba, animTick);
         }
         try {
+            if (Math.abs(bone.getScaleX()) < 1.0e-4f
+                    || Math.abs(bone.getScaleY()) < 1.0e-4f
+                    || Math.abs(bone.getScaleZ()) < 1.0e-4f) {
+                return;
+            }
             poseStack.pushPose();
             RenderUtils.prepMatrixForBone(poseStack, bone);
             if (!bone.isHidingChildren()) {
