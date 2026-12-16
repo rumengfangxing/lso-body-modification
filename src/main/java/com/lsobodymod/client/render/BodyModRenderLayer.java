@@ -82,7 +82,7 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
     private static final ResourceLocation WHITE_TEXTURE =
             new ResourceLocation("minecraft", "textures/misc/white.png");
     private static final Map<ResourceLocation, Boolean> GEO_AVAILABILITY_CACHE = new ConcurrentHashMap<>();
-    private static volatile Method iValueGetMethod;
+    private static final Map<Class<?>, Method> VALUE_GET_METHOD_CACHE = new ConcurrentHashMap<>();
     private static volatile Method kfStartValueMethod;
     private static volatile Method kfEndValueMethod;
     private static volatile boolean reflectionResolved;
@@ -915,25 +915,53 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
             return;
         }
         try {
-            ClassLoader cl = BodyModRenderLayer.class.getClassLoader();
-            Class<?> iValueClass = Class.forName("com.eliotlash.mclib.math.IValue", false, cl);
-            iValueGetMethod = iValueClass.getMethod("get");
             kfStartValueMethod = Keyframe.class.getMethod("startValue");
             kfEndValueMethod = Keyframe.class.getMethod("endValue");
         } catch (ReflectiveOperationException ignored) {
-            iValueGetMethod = null;
+            kfStartValueMethod = null;
+            kfEndValueMethod = null;
         }
         reflectionResolved = true;
     }
 
+    private static Method resolveValueGetMethod(Class<?> clazz) {
+        return VALUE_GET_METHOD_CACHE.computeIfAbsent(clazz, c -> {
+            for (Class<?> cur = c; cur != null; cur = cur.getSuperclass()) {
+                for (Class<?> iface : cur.getInterfaces()) {
+                    try {
+                        return iface.getMethod("get");
+                    } catch (NoSuchMethodException ignored) {
+                    }
+                }
+                try {
+                    Method m = cur.getMethod("get");
+                    try {
+                        m.setAccessible(true);
+                    } catch (RuntimeException ignored) {
+                    }
+                    return m;
+                } catch (NoSuchMethodException ignored) {
+                }
+            }
+            return null;
+        });
+    }
+
     private static double evalKeyframeValue(Method getter, Object kf, double fallback) {
-        if (getter == null || iValueGetMethod == null || kf == null) {
+        if (getter == null || kf == null) {
             return fallback;
         }
         try {
             Object valObj = getter.invoke(kf);
-            if (valObj != null) {
-                Object res = iValueGetMethod.invoke(valObj);
+            if (valObj == null) {
+                return fallback;
+            }
+            if (valObj instanceof Number num) {
+                return num.doubleValue();
+            }
+            Method getMethod = resolveValueGetMethod(valObj.getClass());
+            if (getMethod != null) {
+                Object res = getMethod.invoke(valObj);
                 if (res instanceof Number num) {
                     return num.doubleValue();
                 }

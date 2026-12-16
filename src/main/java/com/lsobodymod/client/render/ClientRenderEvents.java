@@ -265,6 +265,14 @@ public final class ClientRenderEvents {
             poseStack.mulPose(Axis.YP.rotationDegrees(f * -135.0F));
             poseStack.translate(f * 5.6F, 0.0F, 0.0F);
 
+            // 锯切原木时绕前臂纵轴滚转校正，抵消原版 renderPlayerArm 的侧倾，使第一人称圆锯呈水平横切姿态
+            if (ToolHandClientHelper.getLocalMiningAnimCode(player) == 2) {
+                float armAxisX = -f * (5.0F / 16.0F);
+                poseStack.translate(armAxisX, 0.0F, 0.0F);
+                poseStack.mulPose(Axis.YP.rotationDegrees(-f * 105.0F));
+                poseStack.translate(-armAxisX, 0.0F, 0.0F);
+            }
+
             ProstheticSlot armSlot = arm == HumanoidArm.LEFT ? ProstheticSlot.LEFT_ARM : ProstheticSlot.RIGHT_ARM;
             boolean hideNativeArm = BodyModificationProvider.get(player)
                     .map(cap -> shouldHideNativeLimb(cap, armSlot))
