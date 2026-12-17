@@ -18,7 +18,8 @@ import java.util.Set;
  */
 public final class BiomancyIntegrationBridge {
     public static final String BIOMANCY_MODID = "biomancy";
-    public static final String BIOFACTORY_MODID = "biofactory";
+    public static final String BIOFACTORY_MODID = "create_biofactory";
+    public static final String BIOFACTORY_LEGACY_MODID = "biofactory";
 
     private static final Set<String> BIOMANCY_NUTRIENT_IDS = Set.of(
             "biomancy:nutrient_paste",
@@ -37,7 +38,7 @@ public final class BiomancyIntegrationBridge {
     }
 
     public static boolean isBioFactoryLoaded() {
-        return ModList.get().isLoaded(BIOFACTORY_MODID);
+        return ModList.get().isLoaded(BIOFACTORY_MODID) || ModList.get().isLoaded(BIOFACTORY_LEGACY_MODID);
     }
 
     /**
@@ -48,9 +49,7 @@ public final class BiomancyIntegrationBridge {
         if (stack == null || stack.isEmpty()) {
             return 0.0f;
         }
-        if (stack.is(ModTags.Items.BIOMANCY_NUTRIENTS)) {
-            return 28.0f;
-        }
+        // Check explicit Biomancy and vanilla tiers BEFORE generic tag fallback so higher/lower tiers aren't flattened to 28.0f
         ResourceLocation key = ForgeRegistries.ITEMS.getKey(stack.getItem());
         if (key != null && isBiomancyLoaded()) {
             String id = key.toString();
@@ -64,7 +63,6 @@ public final class BiomancyIntegrationBridge {
                 return 16.0f;
             }
         }
-        // Vanilla soft-dep fallback nutrients when Biomancy is not installed (or player uses vanilla stock)
         if (stack.is(Items.GLISTERING_MELON_SLICE)) {
             return 20.0f;
         }
@@ -73,6 +71,9 @@ public final class BiomancyIntegrationBridge {
         }
         if (stack.is(Items.ROTTEN_FLESH) || stack.is(Items.BONE_MEAL)) {
             return 8.0f;
+        }
+        if (stack.is(ModTags.Items.BIOMANCY_NUTRIENTS)) {
+            return 28.0f;
         }
         return 0.0f;
     }
@@ -99,7 +100,17 @@ public final class BiomancyIntegrationBridge {
         }
         if (bestSlot >= 0 && bestValue > 0.0f) {
             ItemStack chosen = inv.getItem(bestSlot);
+            ItemStack remainder = chosen.hasCraftingRemainingItem() ? chosen.getCraftingRemainingItem() : ItemStack.EMPTY;
+            if (remainder.isEmpty()) {
+                ResourceLocation rk = ForgeRegistries.ITEMS.getKey(chosen.getItem());
+                if (rk != null && rk.getPath().endsWith("_bucket")) {
+                    remainder = new ItemStack(Items.BUCKET);
+                }
+            }
             chosen.shrink(1);
+            if (!remainder.isEmpty()) {
+                inv.placeItemBackInInventory(remainder);
+            }
             inv.setChanged();
             return bestValue;
         }

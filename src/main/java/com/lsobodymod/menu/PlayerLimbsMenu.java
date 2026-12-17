@@ -172,17 +172,25 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
                 return;
             }
 
+            boolean isNative = carried.is(ModTags.Items.NATIVE_LIMBS);
             boolean isBio = carried.is(ModTags.Items.PROSTHETICS_BIO);
             boolean isMech = carried.is(ModTags.Items.PROSTHETICS_MECH);
-            boolean isNative = carried.is(ModTags.Items.NATIVE_LIMBS);
-            if (!isBio && !isMech && !isNative) {
-                player.displayClientMessage(Component.translatable("message.lsobodymod.incompatible_prosthetic"), true);
-                return;
+            if (!isNative && !isBio && !isMech) {
+                var apiTrack = BodyModApi.resolveTrackForStack(carried, null);
+                if (apiTrack != null && apiTrack.requiresWrenchToStrip()) {
+                    isMech = true;
+                } else {
+                    isBio = true;
+                }
             }
 
             LimbState limb = cap.getLimbState(slot);
             ItemStack previous = limb.getProstheticStack().copy();
             if (!previous.isEmpty()) {
+                IBodyPartBehavior prevBehavior = BodyModApi.getPartBehavior(previous);
+                if (prevBehavior != null) {
+                    prevBehavior.onRemoved(player, cap, slot, null, previous);
+                }
                 if (limb.getTrackType() == LimbTrackType.MECH_PROSTHETIC) {
                     writeMechStateToStack(previous, limb);
                 }
@@ -274,6 +282,10 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
                 }
             }
 
+            IBodyPartBehavior newLimbBehavior = BodyModApi.getPartBehavior(toInstall);
+            if (newLimbBehavior != null) {
+                newLimbBehavior.onInstalled(player, cap, slot, null, toInstall);
+            }
             PowerAndCoreLogic.recomputePowerState(player, cap);
             syncCapability(player, cap);
             HandLockHandler.syncHandLock(player);
@@ -301,6 +313,10 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
             OrganMountState mount = cap.getOrganMount(slot);
             if (mount.hasOrgan()) {
                 ItemStack oldOrgan = extractMountedOrganForReturn(cap, mount);
+                IBodyPartBehavior oldBehavior = BodyModApi.getPartBehavior(oldOrgan);
+                if (oldBehavior != null) {
+                    oldBehavior.onRemoved(player, cap, null, slot, oldOrgan);
+                }
                 returnStackToPlayer(player, oldOrgan);
                 mount.setOrganStack(ItemStack.EMPTY);
                 mount.setMaxLocalEnergy(0.0f);
@@ -334,7 +350,7 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
                 return;
             }
             if (!SlotCompatibilityValidator.canInstallOrgan(cap, slot, carried)) {
-                if (carried.is(ModTags.Items.ORGANS_BIO) && !BioOrganItem.isPurified(carried)) {
+                if (carried.getItem() instanceof BioOrganItem && !BioOrganItem.isPurified(carried)) {
                     player.displayClientMessage(Component.translatable("message.lsobodymod.bio_organ_unpurified"), true);
                 } else {
                     player.displayClientMessage(Component.translatable("message.lsobodymod.incompatible_organ"), true);
@@ -345,6 +361,10 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
             OrganMountState mount = cap.getOrganMount(slot);
             if (mount.hasOrgan()) {
                 ItemStack oldOrgan = extractMountedOrganForReturn(cap, mount);
+                IBodyPartBehavior oldBehavior = BodyModApi.getPartBehavior(oldOrgan);
+                if (oldBehavior != null) {
+                    oldBehavior.onRemoved(player, cap, null, slot, oldOrgan);
+                }
                 returnStackToPlayer(player, oldOrgan);
             }
 
@@ -436,7 +456,7 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
                 damageWrench(player, 1);
             }
 
-            stripSingleLimbAndReturn(player, slot, limb);
+            stripSingleLimbAndReturn(player, cap, slot, limb);
 
             // Cascade-strip child hand/foot and return mounted interfaces/organs BEFORE self-harm damage
             // so lethal self-harm cannot destroy popped items on death.
@@ -446,11 +466,11 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
                         : ProstheticSlot.RIGHT_HAND;
                 LimbState handState = cap.getLimbState(childHand);
                 if (!handState.isAmputated()) {
-                    stripSingleLimbAndReturn(player, childHand, handState);
+                    stripSingleLimbAndReturn(player, cap, childHand, handState);
                 }
                 for (InterfaceSlot iSlot : InterfaceSlot.values()) {
                     if (iSlot.parentArmSlot() == slot) {
-                        popInterfaceMount(player, cap, cap.getOrganMount(iSlot));
+                        popInterfaceMount(player, cap, iSlot, cap.getOrganMount(iSlot));
                     }
                 }
             } else if (slot.isLeg()) {
@@ -459,7 +479,7 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
                         : ProstheticSlot.RIGHT_FOOT;
                 LimbState footState = cap.getLimbState(childFoot);
                 if (!footState.isAmputated()) {
-                    stripSingleLimbAndReturn(player, childFoot, footState);
+                    stripSingleLimbAndReturn(player, cap, childFoot, footState);
                 }
             }
 
@@ -501,7 +521,7 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
             if (!mount.hasInterface() && !mount.hasOrgan()) {
                 return;
             }
-            popInterfaceMount(player, cap, mount);
+            popInterfaceMount(player, cap, slot, mount);
             PowerAndCoreLogic.recomputePowerState(player, cap);
             syncCapability(player, cap);
         });
@@ -775,6 +795,9 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
             return;
         }
         BodyModificationProvider.get(player).ifPresent(cap -> {
+            if (checkCombatLocked(player, cap)) {
+                return;
+            }
             OrganMountState mount = cap.getOrganMount(slot);
             if (!mount.hasOrgan()) {
                 return;
@@ -830,7 +853,8 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
             if (organ.getItem() instanceof PneumaticCoreItem) {
                 PowerAndCoreLogic.recomputePowerState(player, cap);
                 boolean updated = false;
-                if (carried.hasTag() && carried.getTag() != null && carried.getTag().contains("Air")) {
+                if (com.lsobodymod.compat.create.CreateIntegrationBridge.isBacktankStack(carried)
+                        && carried.hasTag() && carried.getTag() != null && carried.getTag().contains("Air")) {
                     float availAir = carried.getTag().getFloat("Air");
                     if (Float.isFinite(availAir) && availAir > 0.0f) {
                         float needAir = Math.max(0.0f, cap.getMaxAirBuffer() - cap.getAirBuffer());
@@ -838,6 +862,8 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
                         float take = Math.min(availAir, Math.max(needAir / 4.0f, needEnergy / 4.0f));
                         if (take > 0.1f) {
                             carried.getTag().putFloat("Air", Math.max(0.0f, availAir - take));
+                            setCarried(carried);
+                            broadcastChanges();
                             mount.setLocalEnergy(mount.getLocalEnergy() + take * 4.0f);
                             cap.setAirBuffer(cap.getAirBuffer() + take * 4.0f);
                             updated = true;
@@ -871,6 +897,10 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
                 IEnergyStorage itemEnergy = carried.getCapability(ForgeCapabilities.ENERGY).resolve().orElse(null);
                 if (itemEnergy != null && itemEnergy.canExtract()) {
                     gained = itemEnergy.extractEnergy(Math.min(4000, free), false);
+                    if (gained > 0) {
+                        setCarried(carried);
+                        broadcastChanges();
+                    }
                 } else if (carried.is(Items.REDSTONE)) {
                     carried.shrink(1);
                     setCarried(carried);
@@ -965,7 +995,7 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
             if (iSlot.parentArmSlot() == armSlot) {
                 OrganMountState mount = cap.getOrganMount(iSlot);
                 if (mount.hasInterface() || mount.hasOrgan()) {
-                    popInterfaceMount(player, cap, mount);
+                    popInterfaceMount(player, cap, iSlot, mount);
                 }
             }
         }
@@ -982,12 +1012,12 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
             OrganMountState mount = cap.getOrganMount(iSlot);
             if (mount.hasInterface()
                     && BodyModificationCapability.resolveInterfaceNature(mount.getInterfaceStack()) == InterfaceNature.BIONIC) {
-                popInterfaceMount(player, cap, mount);
+                popInterfaceMount(player, cap, iSlot, mount);
             }
         }
     }
 
-    private void stripSingleLimbAndReturn(ServerPlayer player, ProstheticSlot slot, LimbState limb) {
+    private void stripSingleLimbAndReturn(ServerPlayer player, IBodyModificationCapability cap, ProstheticSlot slot, LimbState limb) {
         if (limb.getTrackType() == LimbTrackType.NATIVE_FLESH) {
             ItemStack nativeStack = createNativeLimbStack(slot);
             if (!nativeStack.isEmpty()) {
@@ -1000,6 +1030,10 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
         } else {
             ItemStack stack = limb.getProstheticStack().copy();
             if (!stack.isEmpty()) {
+                IBodyPartBehavior removedBehavior = BodyModApi.getPartBehavior(stack);
+                if (removedBehavior != null) {
+                    removedBehavior.onRemoved(player, cap, slot, null, stack);
+                }
                 if (limb.getTrackType() == LimbTrackType.MECH_PROSTHETIC) {
                     writeMechStateToStack(stack, limb);
                 }
@@ -1091,9 +1125,13 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
         return oldOrgan;
     }
 
-    private void popInterfaceMount(ServerPlayer player, IBodyModificationCapability cap, OrganMountState mount) {
+    private void popInterfaceMount(ServerPlayer player, IBodyModificationCapability cap, InterfaceSlot slot, OrganMountState mount) {
         if (mount.hasOrgan()) {
             ItemStack oldOrgan = extractMountedOrganForReturn(cap, mount);
+            IBodyPartBehavior removedBehavior = BodyModApi.getPartBehavior(oldOrgan);
+            if (removedBehavior != null) {
+                removedBehavior.onRemoved(player, cap, null, slot, oldOrgan);
+            }
             returnStackToPlayer(player, oldOrgan);
         }
         if (mount.hasInterface()) {
@@ -1112,6 +1150,8 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
         ItemStack carried = getCarried();
         if (isDamageableWrench(carried)) {
             carried.hurtAndBreak(amount, player, p -> {});
+            setCarried(carried);
+            broadcastChanges();
             return true;
         }
         Inventory inv = player.getInventory();
@@ -1119,6 +1159,8 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
             ItemStack stack = inv.getItem(i);
             if (isDamageableWrench(stack)) {
                 stack.hurtAndBreak(amount, player, p -> {});
+                inv.setChanged();
+                broadcastChanges();
                 return true;
             }
         }
@@ -1188,6 +1230,7 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
         }
         if (bestSlot >= 0) {
             inv.getItem(bestSlot).shrink(1);
+            inv.setChanged();
             return bestHeal;
         }
         return 0.0f;
@@ -1199,6 +1242,7 @@ public class PlayerLimbsMenu extends AbstractContainerMenu {
             ItemStack stack = inv.getItem(i);
             if (!stack.isEmpty() && stack.is(item)) {
                 stack.shrink(1);
+                inv.setChanged();
                 return true;
             }
         }

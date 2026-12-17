@@ -219,12 +219,12 @@ public class PlayerLimbsScreen extends AbstractContainerScreen<PlayerLimbsMenu> 
 
     @Override
     protected void renderLabels(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        float leftTitleMaxW = 120.0f;
+        float leftTitleMaxW = 104.0f;
         if (healContext != null && healContext.healingCharges > 0) {
             Component healComp = Component.translatable("gui.lsobodymod.heal_charges", healContext.healingCharges);
-            float healW = Math.min(48.0f, (float) this.font.width(healComp));
-            drawFittedText(guiGraphics, healComp, 128.0f - healW, 4.0f, healW, 12.0f, 0.65f, 1.0f, 0xFF228822);
-            leftTitleMaxW = 128.0f - healW - 10.0f;
+            float healW = Math.min(44.0f, (float) this.font.width(healComp));
+            drawFittedText(guiGraphics, healComp, 111.0f - healW, 4.0f, healW, 12.0f, 0.65f, 1.0f, 0xFF228822);
+            leftTitleMaxW = Math.max(40.0f, 111.0f - healW - 10.0f);
         }
         drawFittedText(guiGraphics, Component.translatable("gui.lsobodymod.title"),
                 8.0f, 4.0f, leftTitleMaxW, 12.0f, 0.65f, 1.0f, 0xFF404040);
@@ -242,9 +242,6 @@ public class PlayerLimbsScreen extends AbstractContainerScreen<PlayerLimbsMenu> 
         IBodyDamageCapability lsoCap = getLsoCap();
         long gameTime = minecraft != null && minecraft.level != null ? minecraft.level.getGameTime() : 0L;
         boolean combatLocked = cap != null && cap.isInCombatLock(gameTime);
-        if (combatLocked) {
-            g.blit(TEX_PLAYER_LIMBS_BG, x0 + 157, y0 + 25, 0, 224, 182, 10, 512, 256);
-        }
 
         // Left-panel header [3D] live preview toggle (114, 5, 16x12)
         int previewBtnX = x0 + 114;
@@ -268,12 +265,18 @@ public class PlayerLimbsScreen extends AbstractContainerScreen<PlayerLimbsMenu> 
             // Sleek dark surgical preview chamber for live 3D GeckoLib prosthetic & stump inspection
             g.fill(x0 + 10, y0 + 24, x0 + 140, y0 + 180, 0xF0151A22);
             drawBorder(g, x0 + 10, y0 + 24, 130, 156, 0xFF3E566E);
-            InventoryScreen.renderEntityInInventoryFollowsMouse(
-                    g, x0 + 75, y0 + 164, 58,
-                    (float) (x0 + 75) - mouseX,
-                    (float) (y0 + 95) - mouseY,
-                    minecraft.player
-            );
+            g.enableScissor(x0 + 11, y0 + 25, x0 + 139, y0 + 179);
+            try {
+                InventoryScreen.renderEntityInInventoryFollowsMouse(
+                        g, x0 + 75, y0 + 164, 56,
+                        (float) (x0 + 75) - mouseX,
+                        (float) (y0 + 95) - mouseY,
+                        minecraft.player
+                );
+            } catch (Throwable ignored) {
+            } finally {
+                g.disableScissor();
+            }
         } else {
             // Render seamless anatomical figure regions + outer dual-track bars
             for (LimbRegion region : limbRegions) {
@@ -414,30 +417,31 @@ public class PlayerLimbsScreen extends AbstractContainerScreen<PlayerLimbsMenu> 
         Component partName = getPartDisplayName(selectedRegion);
         drawFittedText(g, partName, px, y0 + 4.0f, 130.0f, 12.0f, 0.65f, 1.0f, 0xFF404040);
 
-        // Dark surgical header row (y = 23..36): status left, Vanity [V]/[H] (296..314), & ★ toggle (317..339)
+        // Dark surgical header row (y = 22..34): status left, Vanity [V]/[H] (296..314), & ★ toggle (317..339)
         if (combatLocked) {
+            g.blit(TEX_PLAYER_LIMBS_BG, x0 + 157, y0 + 23, 0, 224, 136, 10, 512, 256);
             int sec = Math.max(1, (int) Math.ceil(cap.getCombatLockTicks() / 20.0));
             Component lockText = Component.translatable("gui.lsobodymod.combat_locked", sec);
-            drawFittedText(g, lockText, x0 + 160.0f, y0 + 24.0f, 132.0f, 10.0f, 0.65f, 0.85f, 0xFFFFFFFF);
+            drawFittedText(g, lockText, x0 + 160.0f, y0 + 23.0f, 132.0f, 10.0f, 0.65f, 0.85f, 0xFFFFFFFF);
         } else {
             Component readyText = Component.translatable("gui.lsobodymod.surgery_ready");
-            drawFittedText(g, readyText, x0 + 160.0f, y0 + 24.0f, 132.0f, 10.0f, 0.65f, 0.85f, 0xFF7CE8A0);
+            drawFittedText(g, readyText, x0 + 160.0f, y0 + 23.0f, 132.0f, 10.0f, 0.65f, 0.85f, 0xFF7CE8A0);
         }
 
         if (selectedRegion.prostheticSlot != null) {
             boolean vanityHidden = cap != null && cap.isSlotVanityHidden(selectedRegion.prostheticSlot);
             int vBtnX = x0 + 296;
-            int vBtnY = y0 + 23;
-            boolean vHover = relMouseX >= 296 && relMouseX < 314 && relMouseY >= 23 && relMouseY < 36;
-            g.fill(vBtnX, vBtnY, vBtnX + 18, vBtnY + 13, vanityHidden ? 0xFF3A2424 : (vHover ? 0xFF354557 : 0xFF232D38));
-            drawBorder(g, vBtnX, vBtnY, 18, 13, vanityHidden ? 0xFFCC5555 : accentCol);
-            g.drawString(this.font, vanityHidden ? "H" : "V", vBtnX + 6, vBtnY + 3, vanityHidden ? 0xFFFF8888 : 0xFFDCEEF8, false);
+            int vBtnY = y0 + 22;
+            boolean vHover = relMouseX >= 296 && relMouseX < 314 && relMouseY >= 22 && relMouseY < 34;
+            g.fill(vBtnX, vBtnY, vBtnX + 18, vBtnY + 12, vanityHidden ? 0xFF3A2424 : (vHover ? 0xFF354557 : 0xFF232D38));
+            drawBorder(g, vBtnX, vBtnY, 18, 12, vanityHidden ? 0xFFCC5555 : accentCol);
+            g.drawString(this.font, vanityHidden ? "H" : "V", vBtnX + 6, vBtnY + 2, vanityHidden ? 0xFFFF8888 : 0xFFDCEEF8, false);
         }
 
         boolean isStarred = cap != null && cap.isStarMarked(selectedRegion.bodyPart);
         int starBtnX = x0 + 317;
-        int starBtnY = y0 + 23;
-        g.blit(TEX_STAR_MARK_FRAME, starBtnX, starBtnY, isStarred ? 24 : 0, 32, 22, 13, 128, 128);
+        int starBtnY = y0 + 22;
+        g.blit(TEX_STAR_MARK_FRAME, starBtnX, starBtnY, isStarred ? 24 : 0, 32, 22, 12, 128, 128);
 
         // Interface slot selector tabs for selected part
         List<InterfaceSlot> availableIfaces = getInterfaceSlotsFor(selectedRegion);
@@ -614,10 +618,38 @@ public class PlayerLimbsScreen extends AbstractContainerScreen<PlayerLimbsMenu> 
             return;
         }
 
-        for (LimbRegion region : limbRegions) {
-            if (region.contains(relX, relY)) {
-                g.renderComponentTooltip(this.font, buildLimbTooltip(region, cap, lsoCap), mouseX, mouseY);
-                return;
+        if (relX >= 114 && relX < 130 && relY >= 5 && relY < 17) {
+            g.renderComponentTooltip(this.font, List.of(
+                    Component.translatableWithFallback(
+                            show3dPreview ? "gui.lsobodymod.preview_3d.off" : "gui.lsobodymod.preview_3d.on",
+                            show3dPreview ? "Switch to 2D Anatomical Diagram" : "Switch to 3D Live Preview"
+                    ).withStyle(ChatFormatting.AQUA)
+            ), mouseX, mouseY);
+            return;
+        }
+        if (selectedRegion.prostheticSlot != null && relX >= 296 && relX < 314 && relY >= 22 && relY < 34) {
+            boolean vanityHidden = cap != null && cap.isSlotVanityHidden(selectedRegion.prostheticSlot);
+            g.renderComponentTooltip(this.font, List.of(
+                    Component.translatableWithFallback(
+                            vanityHidden ? "gui.lsobodymod.vanity.hidden" : "gui.lsobodymod.vanity.visible",
+                            vanityHidden ? "Vanity: Prosthetic Hidden (Click to Show)" : "Vanity: Prosthetic Visible (Click to Hide)"
+                    ).withStyle(vanityHidden ? ChatFormatting.RED : ChatFormatting.AQUA)
+            ), mouseX, mouseY);
+            return;
+        }
+        if (relX >= 317 && relX < 339 && relY >= 22 && relY < 34) {
+            g.renderComponentTooltip(this.font, List.of(
+                    Component.translatable("gui.lsobodymod.legend.star").withStyle(ChatFormatting.GOLD)
+            ), mouseX, mouseY);
+            return;
+        }
+
+        if (!show3dPreview) {
+            for (LimbRegion region : limbRegions) {
+                if (region.contains(relX, relY)) {
+                    g.renderComponentTooltip(this.font, buildLimbTooltip(region, cap, lsoCap), mouseX, mouseY);
+                    return;
+                }
             }
         }
 
@@ -832,29 +864,31 @@ public class PlayerLimbsScreen extends AbstractContainerScreen<PlayerLimbsMenu> 
             return true;
         }
 
-        // 0c. Right-panel header [V]/[H] per-slot Vanity visibility toggle (298, 5, 18x13)
-        if (button == 0 && selectedRegion.prostheticSlot != null && relX >= 296 && relX < 314 && relY >= 23 && relY < 36) {
+        // 0c. Right-panel header [V]/[H] per-slot Vanity visibility toggle (296, 22, 18x12)
+        if (button == 0 && selectedRegion.prostheticSlot != null && relX >= 296 && relX < 314 && relY >= 22 && relY < 34) {
             ModNetwork.sendToServer(GuiActionPacket.toggleVanitySlot(selectedRegion.prostheticSlot));
             return true;
         }
 
-        // 1. Left column limb clicks
-        for (LimbRegion region : limbRegions) {
-            if (region.contains(relX, relY)) {
-                this.selectedRegion = region;
-                List<InterfaceSlot> slots = getInterfaceSlotsFor(region);
-                if (!slots.isEmpty()) {
-                    this.selectedInterfaceSlot = slots.get(0);
+        // 1. Left column limb clicks (disabled during 3D preview to prevent clicking invisible hitboxes)
+        if (!show3dPreview) {
+            for (LimbRegion region : limbRegions) {
+                if (region.contains(relX, relY)) {
+                    this.selectedRegion = region;
+                    List<InterfaceSlot> slots = getInterfaceSlotsFor(region);
+                    if (!slots.isEmpty()) {
+                        this.selectedInterfaceSlot = slots.get(0);
+                    }
+                    if (button == 0 && healContext != null && healContext.healingCharges > 0) {
+                        tryApplyLsoHeal(region);
+                    }
+                    return true;
                 }
-                if (button == 0 && healContext != null && healContext.healingCharges > 0) {
-                    tryApplyLsoHeal(region);
-                }
-                return true;
             }
         }
 
-        // 2. ★ Star-mark toggle button (318, 5, 22x13)
-        if (button == 0 && relX >= 317 && relX < 339 && relY >= 23 && relY < 36) {
+        // 2. ★ Star-mark toggle button (317, 22, 22x12)
+        if (button == 0 && relX >= 317 && relX < 339 && relY >= 22 && relY < 34) {
             ModNetwork.sendToServer(GuiActionPacket.toggleStarMark(selectedRegion.bodyPart));
             return true;
         }
@@ -942,7 +976,8 @@ public class PlayerLimbsScreen extends AbstractContainerScreen<PlayerLimbsMenu> 
                     && Util.getMillis() - this.stripHoldStartMs >= STRIP_HOLD_DURATION_MS
                     && selectedRegion.prostheticSlot != null) {
                 IBodyModificationCapability cap = getCap();
-                if (cap != null && !cap.isInCombatLock()
+                long gameTime = minecraft != null && minecraft.level != null ? minecraft.level.getGameTime() : 0L;
+                if (cap != null && !cap.isInCombatLock(gameTime)
                         && SlotCompatibilityValidator.canStripProsthetic(cap, selectedRegion.prostheticSlot)) {
                     ModNetwork.sendToServer(GuiActionPacket.ofLimb(GuiActionPacket.Action.STRIP_LIMB, selectedRegion.prostheticSlot));
                 }
@@ -1090,7 +1125,7 @@ public class PlayerLimbsScreen extends AbstractContainerScreen<PlayerLimbsMenu> 
             if (curX + w > 158 + 182) {
                 w = Math.max(12, 158 + 182 - curX);
             }
-            result.add(new TabBounds(slots.get(i), curX, 35, w, 10));
+            result.add(new TabBounds(slots.get(i), curX, 36, w, 10));
             curX += w + gap;
         }
         return result;

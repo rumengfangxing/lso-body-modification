@@ -1,6 +1,8 @@
 package com.lsobodymod.logic;
 
+import com.lsobodymod.api.BodyModApi;
 import com.lsobodymod.api.IBodyModificationCapability;
+import com.lsobodymod.api.IBodyPartBehavior;
 import com.lsobodymod.api.IScaledMechProsthetic;
 import com.lsobodymod.api.InterfaceSlot;
 import com.lsobodymod.api.LimbSide;
@@ -548,7 +550,7 @@ public final class PowerAndCoreLogic {
             float rawSU = getRawCoreOutputSU(player, slot, mount, cap);
             float ceiling = getInterfaceSuCeiling(mount);
             if (rawSU > ceiling && Float.isFinite(ceiling)) {
-                if (drainOverloadedInterface(player, cap, mount)) {
+                if (drainOverloadedInterface(player, cap, slot, mount)) {
                     cap.markDirty();
                     continue;
                 }
@@ -611,10 +613,16 @@ public final class PowerAndCoreLogic {
                     cap.markDirty();
                 }
 
-                // When air buffer is nearly full, transfer 2.0 air into worn Create Backtank
-                if (cap.getMaxAirBuffer() > 0.0f && cap.getAirBuffer() >= Math.max(2.0f, cap.getMaxAirBuffer() * 0.80f)) {
+                // Only recharge worn Create Backtank if we did NOT drain a Backtank this tick,
+                // and charge a strictly lossy cost (12.0 airBuffer + 8.0 localEnergy -> 2.0 Backtank air)
+                // to prevent perpetual-motion energy/air loops.
+                if (backtankDrained <= 0.0f
+                        && cap.getMaxAirBuffer() > 0.0f
+                        && cap.getAirBuffer() >= Math.max(12.0f, cap.getMaxAirBuffer() * 0.85f)
+                        && mount.getLocalEnergy() >= 8.0f) {
                     if (CreateIntegrationBridge.chargeWornBacktank(player, 2.0f)) {
-                        cap.setAirBuffer(Math.max(0.0f, cap.getAirBuffer() - 2.0f));
+                        cap.setAirBuffer(Math.max(0.0f, cap.getAirBuffer() - 12.0f));
+                        mount.setLocalEnergy(Math.max(0.0f, mount.getLocalEnergy() - 8.0f));
                         cap.markDirty();
                     }
                 }
@@ -685,6 +693,7 @@ public final class PowerAndCoreLogic {
 
     private static boolean drainOverloadedInterface(ServerPlayer player,
                                                     IBodyModificationCapability cap,
+                                                    InterfaceSlot slot,
                                                     OrganMountState mount) {
         ItemStack ifaceStack = mount.getInterfaceStack();
         if (ifaceStack.isEmpty()) {
@@ -703,6 +712,10 @@ public final class PowerAndCoreLogic {
         if (mount.hasOrgan()) {
             ItemStack popped = PlayerLimbsMenu.extractMountedOrganForReturn(cap, mount);
             if (!popped.isEmpty()) {
+                IBodyPartBehavior behavior = BodyModApi.getPartBehavior(popped);
+                if (behavior != null) {
+                    behavior.onRemoved(player, cap, null, slot, popped);
+                }
                 player.getInventory().placeItemBackInInventory(popped);
             }
         }

@@ -171,8 +171,10 @@ public final class HandLockHandler {
         if (BoundAlienHandItem.isBoundAlienHand(stack)) {
             return false;
         }
-        // Allow food consumption even without hands (degraded nibbling) so players never starve-softlock.
-        if (stack.isEdible()) {
+        // Allow food, drinks (water bottles/potions/canteens), and bandages even without hands so players never starve/thirst/heal softlock.
+        if (stack.isEdible()
+                || stack.getUseAnimation() == net.minecraft.world.item.UseAnim.DRINK
+                || stack.getItem() instanceof sfiomn.legendarysurvivaloverhaul.common.items.heal.BodyHealingItem) {
             return false;
         }
         IBodyModificationCapability cap = BodyModificationProvider.get(player).resolve().orElse(null);
@@ -246,9 +248,20 @@ public final class HandLockHandler {
         boolean leftAlien = isAlienHand(cap, ProstheticSlot.LEFT_HAND);
         boolean rightAlien = isAlienHand(cap, ProstheticSlot.RIGHT_HAND);
 
-        boolean changed = scrubStrayBoundItems(player);
+        boolean dualAlien = leftAlien && rightAlien;
+        boolean changed = scrubStrayBoundItems(player, dualAlien);
 
-        if (leftAlien || rightAlien) {
+        if (dualAlien) {
+            // Dual alien hands: bind LEFT_HAND to offhand and RIGHT_HAND to selected mainhand slot when empty/already bound.
+            ItemStack leftSource = cap.getLimbState(ProstheticSlot.LEFT_HAND).getProstheticStack();
+            if (ensureOffhandBound(player, LimbSide.LEFT, leftSource)) {
+                changed = true;
+            }
+            ItemStack rightSource = cap.getLimbState(ProstheticSlot.RIGHT_HAND).getProstheticStack();
+            if (ensureMainhandBoundIfFree(player, LimbSide.RIGHT, rightSource)) {
+                changed = true;
+            }
+        } else if (leftAlien || rightAlien) {
             ProstheticSlot alienSlot = (rightAlien && !leftAlien) ? ProstheticSlot.RIGHT_HAND : ProstheticSlot.LEFT_HAND;
             ItemStack sourceProsthetic = cap.getLimbState(alienSlot).getProstheticStack();
             if (ensureOffhandBound(player, alienSlot.getSide(), sourceProsthetic)) {
@@ -285,11 +298,18 @@ public final class HandLockHandler {
         return !stack.isEmpty() && stack.is(ModTags.Items.PROSTHETICS_ALIEN_HAND);
     }
 
-    private static boolean scrubStrayBoundItems(Player player) {
+    private static boolean scrubStrayBoundItems(Player player, boolean allowSelectedMainhandRight) {
         boolean changed = false;
         Inventory inv = player.getInventory();
         for (int i = 0; i < inv.items.size(); i++) {
-            if (BoundAlienHandItem.isBoundAlienHand(inv.items.get(i))) {
+            ItemStack s = inv.items.get(i);
+            if (BoundAlienHandItem.isBoundAlienHand(s)) {
+                if (allowSelectedMainhandRight && i == inv.selected) {
+                    CompoundTag tag = s.getTag();
+                    if (tag != null && "RIGHT".equals(tag.getString(BoundAlienHandItem.TAG_SOURCE_SIDE))) {
+                        continue;
+                    }
+                }
                 inv.items.set(i, ItemStack.EMPTY);
                 changed = true;
             }
@@ -305,6 +325,36 @@ public final class HandLockHandler {
             changed = true;
         }
         return changed;
+    }
+
+    private static boolean ensureMainhandBoundIfFree(Player player, LimbSide side, ItemStack sourceProsthetic) {
+        Inventory inv = player.getInventory();
+        int sel = inv.selected;
+        if (sel < 0 || sel >= inv.items.size()) {
+            return false;
+        }
+        ItemStack current = inv.items.get(sel);
+        if (!current.isEmpty() && !BoundAlienHandItem.isBoundAlienHand(current)) {
+            return false;
+        }
+        String expectedSourceItem = "";
+        if (sourceProsthetic != null && !sourceProsthetic.isEmpty()) {
+            ResourceLocation key = ForgeRegistries.ITEMS.getKey(sourceProsthetic.getItem());
+            if (key != null) {
+                expectedSourceItem = key.toString();
+            }
+        }
+        Item expectedProxy = BoundAlienHandItem.resolveBoundProxyItem(sourceProsthetic);
+        if (BoundAlienHandItem.isBoundAlienHand(current)) {
+            CompoundTag tag = current.getTag();
+            String currentSide = tag != null ? tag.getString(BoundAlienHandItem.TAG_SOURCE_SIDE) : "";
+            String currentSourceItem = tag != null ? tag.getString(BoundAlienHandItem.TAG_SOURCE_ITEM) : "";
+            if (current.is(expectedProxy) && side.name().equals(currentSide) && expectedSourceItem.equals(currentSourceItem)) {
+                return false;
+            }
+        }
+        inv.items.set(sel, BoundAlienHandItem.createForHand(side, sourceProsthetic));
+        return true;
     }
 
     private static boolean ensureOffhandBound(Player player, LimbSide side, ItemStack sourceProsthetic) {

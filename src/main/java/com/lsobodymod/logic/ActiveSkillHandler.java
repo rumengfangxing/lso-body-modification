@@ -175,12 +175,12 @@ public final class ActiveSkillHandler {
             if (organStack.getItem() instanceof IBodyModSkillProvider provider) {
                 int cd = provider.triggerActiveSkill(player, cap, organStack, null, slot);
                 if (cd > 0) {
-                    maxCooldown = Math.max(maxCooldown, cd);
+                    return cd;
                 }
             } else {
                 IBodyPartBehavior behavior = BodyModApi.getPartBehavior(organStack);
                 if (behavior != null && behavior.onActiveSkill(player, cap, null, slot, organStack)) {
-                    maxCooldown = Math.max(maxCooldown, ACTIVE_SKILL_COOLDOWN_TICKS);
+                    return ACTIVE_SKILL_COOLDOWN_TICKS;
                 }
             }
         }
@@ -199,12 +199,12 @@ public final class ActiveSkillHandler {
             if (stack.getItem() instanceof IBodyModSkillProvider provider) {
                 int cd = provider.triggerActiveSkill(player, cap, stack, slot, null);
                 if (cd > 0) {
-                    maxCooldown = Math.max(maxCooldown, cd);
+                    return cd;
                 }
             } else {
                 IBodyPartBehavior behavior = BodyModApi.getPartBehavior(stack);
                 if (behavior != null && behavior.onActiveSkill(player, cap, slot, null, stack)) {
-                    maxCooldown = Math.max(maxCooldown, ACTIVE_SKILL_COOLDOWN_TICKS);
+                    return ACTIVE_SKILL_COOLDOWN_TICKS;
                 }
             }
         }

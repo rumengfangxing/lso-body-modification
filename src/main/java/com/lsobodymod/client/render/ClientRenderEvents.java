@@ -127,6 +127,7 @@ public final class ClientRenderEvents {
 
     @Mod.EventBusSubscriber(modid = LSOBodyMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
     public static final class ForgeBusEvents {
+        private static final ThreadLocal<PlayerModel<AbstractClientPlayer>> SAVED_MODEL = ThreadLocal.withInitial(() -> null);
         private static final ThreadLocal<boolean[]> SAVED_LIMB_VISIBILITY = ThreadLocal.withInitial(() -> null);
         private static final ThreadLocal<boolean[]> PRE_HIDE_ARM_VISIBILITY = ThreadLocal.withInitial(() -> null);
         private static final ThreadLocal<Boolean> SUPPRESS_RENDER_ARM_OVERLAY = ThreadLocal.withInitial(() -> Boolean.FALSE);
@@ -138,8 +139,31 @@ public final class ClientRenderEvents {
             return PRE_HIDE_ARM_VISIBILITY.get();
         }
 
-        @SubscribeEvent(priority = EventPriority.LOWEST)
+        private static void restoreSavedModelVisibility() {
+            PlayerModel<AbstractClientPlayer> prevModel = SAVED_MODEL.get();
+            boolean[] saved = SAVED_LIMB_VISIBILITY.get();
+            SAVED_MODEL.remove();
+            SAVED_LIMB_VISIBILITY.remove();
+            PRE_HIDE_ARM_VISIBILITY.remove();
+            if (prevModel != null && saved != null) {
+                prevModel.leftArm.visible = saved[0];
+                prevModel.leftSleeve.visible = saved[1];
+                prevModel.rightArm.visible = saved[2];
+                prevModel.rightSleeve.visible = saved[3];
+                prevModel.leftLeg.visible = saved[4];
+                prevModel.leftPants.visible = saved[5];
+                prevModel.rightLeg.visible = saved[6];
+                prevModel.rightPants.visible = saved[7];
+            }
+        }
+
+        @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
         public static void onRenderPlayerPre(RenderPlayerEvent.Pre event) {
+            // If a previous player's Pre was canceled by another mod after we hid limbs, restore the singleton model first
+            restoreSavedModelVisibility();
+            if (event.isCanceled()) {
+                return;
+            }
             if (!(event.getEntity() instanceof AbstractClientPlayer player) || player.isInvisible()) {
                 return;
             }
@@ -150,6 +174,7 @@ public final class ClientRenderEvents {
                     model.leftLeg.visible, model.leftPants.visible,
                     model.rightLeg.visible, model.rightPants.visible
             };
+            SAVED_MODEL.set(model);
             SAVED_LIMB_VISIBILITY.set(saved);
             PRE_HIDE_ARM_VISIBILITY.set(new boolean[]{model.leftArm.visible, model.rightArm.visible});
 
@@ -175,21 +200,7 @@ public final class ClientRenderEvents {
 
         @SubscribeEvent(priority = EventPriority.HIGHEST)
         public static void onRenderPlayerPost(RenderPlayerEvent.Post event) {
-            PRE_HIDE_ARM_VISIBILITY.remove();
-            boolean[] saved = SAVED_LIMB_VISIBILITY.get();
-            if (saved == null) {
-                return;
-            }
-            SAVED_LIMB_VISIBILITY.remove();
-            PlayerModel<AbstractClientPlayer> model = event.getRenderer().getModel();
-            model.leftArm.visible = saved[0];
-            model.leftSleeve.visible = saved[1];
-            model.rightArm.visible = saved[2];
-            model.rightSleeve.visible = saved[3];
-            model.leftLeg.visible = saved[4];
-            model.leftPants.visible = saved[5];
-            model.rightLeg.visible = saved[6];
-            model.rightPants.visible = saved[7];
+            restoreSavedModelVisibility();
         }
 
         @SubscribeEvent
@@ -200,8 +211,9 @@ public final class ClientRenderEvents {
             }
             HumanoidArm arm = event.getArm();
             ProstheticSlot armSlot = arm == HumanoidArm.LEFT ? ProstheticSlot.LEFT_ARM : ProstheticSlot.RIGHT_ARM;
+            ProstheticSlot handSlot = arm == HumanoidArm.LEFT ? ProstheticSlot.LEFT_HAND : ProstheticSlot.RIGHT_HAND;
             boolean hideNative = BodyModificationProvider.get(player)
-                    .map(cap -> shouldHideNativeLimb(cap, armSlot))
+                    .map(cap -> shouldHideNativeLimb(cap, armSlot) || cap.getLimbState(handSlot).isAmputated())
                     .orElse(false);
             if (hideNative) {
                 event.setCanceled(true);
@@ -224,12 +236,11 @@ public final class ClientRenderEvents {
             if (player == null || TaczCompat.isHoldingGun(player)) {
                 return;
             }
-            if (event.getHand() != InteractionHand.OFF_HAND
-                    || !(event.getItemStack().getItem() instanceof BoundAlienHandItem)) {
+            if (!(event.getItemStack().getItem() instanceof BoundAlienHandItem)) {
                 return;
             }
             HumanoidArm mainArm = player.getMainArm();
-            HumanoidArm arm = mainArm.getOpposite();
+            HumanoidArm arm = event.getHand() == InteractionHand.MAIN_HAND ? mainArm : mainArm.getOpposite();
             if (!BodyModRenderLayer.hasFirstPersonProstheticOrAmputation(player, arm)) {
                 return;
             }
@@ -274,8 +285,9 @@ public final class ClientRenderEvents {
             }
 
             ProstheticSlot armSlot = arm == HumanoidArm.LEFT ? ProstheticSlot.LEFT_ARM : ProstheticSlot.RIGHT_ARM;
+            ProstheticSlot handSlot = arm == HumanoidArm.LEFT ? ProstheticSlot.LEFT_HAND : ProstheticSlot.RIGHT_HAND;
             boolean hideNativeArm = BodyModificationProvider.get(player)
-                    .map(cap -> shouldHideNativeLimb(cap, armSlot))
+                    .map(cap -> shouldHideNativeLimb(cap, armSlot) || cap.getLimbState(handSlot).isAmputated())
                     .orElse(false);
             if (!hideNativeArm && mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer playerRenderer) {
                 SUPPRESS_RENDER_ARM_OVERLAY.set(Boolean.TRUE);
@@ -321,7 +333,9 @@ public final class ClientRenderEvents {
 
         @SubscribeEvent
         public static void onClientLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+            restoreSavedModelVisibility();
             PlayerAnimBridge.clearCache();
+            ProceduralMechAnimator.clearCache();
         }
 
         private static boolean shouldHideNativeLimb(com.lsobodymod.api.IBodyModificationCapability cap, ProstheticSlot slot) {

@@ -64,6 +64,12 @@ public class GuiActionPacket {
         this.interfaceSlot = interfaceSlot;
     }
 
+    public static void clearRateLimit(UUID playerUuid) {
+        if (playerUuid != null) {
+            LAST_ACTION_MS.remove(playerUuid);
+        }
+    }
+
     public static GuiActionPacket openScreen() {
         return new GuiActionPacket(Action.OPEN_SCREEN, null, null, null);
     }
@@ -133,7 +139,7 @@ public class GuiActionPacket {
 
         long now = System.currentTimeMillis();
         Long last = LAST_ACTION_MS.get(player.getUUID());
-        if (last != null && now - last < MIN_ACTION_INTERVAL_MS && action != Action.OPEN_SCREEN) {
+        if (last != null && now - last < MIN_ACTION_INTERVAL_MS) {
             ctx.setPacketHandled(true);
             return;
         }

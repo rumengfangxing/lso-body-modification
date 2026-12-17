@@ -349,12 +349,16 @@ public final class ModItems {
     // Biological Modification Line (Base prosthetics, bionic interface, anti-rejection serum, & 11 organ prototypes)
     public static final RegistryObject<Item> BIO_SHOULDER_AUX_TENDRIL = LSOBodyMod.ITEMS.register(
             "bio_shoulder_aux_tendril",
-            () -> new MechOrganItem(
-                    new Item.Properties().stacksTo(1),
-                    "tooltip.lsobodymod.bio_shoulder_aux_tendril",
-                    ChatFormatting.LIGHT_PURPLE,
-                    false
-            )
+            () -> new Item(new Item.Properties().stacksTo(1)) {
+                @Override
+                public void appendHoverText(net.minecraft.world.item.ItemStack stack,
+                                            @javax.annotation.Nullable net.minecraft.world.level.Level level,
+                                            java.util.List<net.minecraft.network.chat.Component> tooltip,
+                                            net.minecraft.world.item.TooltipFlag flag) {
+                    tooltip.add(net.minecraft.network.chat.Component.translatable("tooltip.lsobodymod.bio_shoulder_aux_tendril")
+                            .withStyle(ChatFormatting.LIGHT_PURPLE));
+                }
+            }
     );
 
     public static final RegistryObject<Item> BIONIC_INTERFACE_NODE = LSOBodyMod.ITEMS.register(

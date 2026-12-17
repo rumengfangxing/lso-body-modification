@@ -101,12 +101,17 @@ public final class BodyModHudOverlay {
         boolean hasAux = BodyModApi.hasAuxiliaryFineManipulation(player, cap);
         int cdTicks = cap.getActiveSkillCooldownTicks();
         int fe = cap.getFeBuffer();
-        int maxFe = Math.max(1, cap.getMaxFeBuffer());
+        int maxFe = cap.getMaxFeBuffer();
         float air = cap.getAirBuffer();
-        float maxAir = Math.max(1.0f, cap.getMaxAirBuffer());
+        float maxAir = cap.getMaxAirBuffer();
+        boolean showFe = hasMech && maxFe > 0;
+        boolean showAir = hasMech && maxAir > 0.0f;
 
         int rows = 1; // status header row
-        if (hasMech && (cap.getMaxFeBuffer() > 0 || cap.getMaxAirBuffer() > 0)) {
+        if (showFe) {
+            rows++;
+        }
+        if (showAir) {
             rows++;
         }
         if (hasBio) {
@@ -117,8 +122,17 @@ public final class BodyModHudOverlay {
         }
 
         int height = 6 + rows * 11;
-        int x = Math.min(screenWidth - width - 6, screenWidth / 2 + 98);
-        int y = Math.max(6, screenHeight - height - 6);
+        int hotbarRight = screenWidth / 2 + 96;
+        int x;
+        int y;
+        if (hotbarRight + width + 6 <= screenWidth) {
+            x = hotbarRight;
+            y = Math.max(6, screenHeight - height - 6);
+        } else {
+            // Narrow screen (e.g. 720p Scale 3): dock cleanly above hotbar right edge instead of covering slots 7-9
+            x = Math.max(6, screenWidth - width - 6);
+            y = Math.max(6, screenHeight - height - 30);
+        }
         int borderColor = hasMech && !hasBio ? 0xCC4CC9F0 : (hasBio && !hasMech ? 0xCCD94A5A : 0xCCD49A3A);
         g.fill(x, y, x + width, y + height, 0xA8141820);
         g.renderOutline(x, y, width, height, borderColor);
@@ -144,21 +158,18 @@ public final class BodyModHudOverlay {
         g.drawString(font, buffTag, x + width - font.width(buffTag) - 5, cy, buffColor, false);
         cy += 11;
 
-        // Row 2: Mech FE / Air bar
-        if (hasMech && (cap.getMaxFeBuffer() > 0 || cap.getMaxAirBuffer() > 0)) {
-            float ratio;
-            int barColor;
-            String label;
-            if (cap.getMaxFeBuffer() > 0) {
-                ratio = Math.min(1.0f, Math.max(0.0f, (float) fe / maxFe));
-                barColor = 0xFF4CC9F0;
-                label = "FE " + (fe / 1000) + "k";
-            } else {
-                ratio = Math.min(1.0f, Math.max(0.0f, air / maxAir));
-                barColor = 0xFFF4A261;
-                label = "AIR " + Math.round(air);
-            }
-            drawCompactBar(g, font, x + 5, cy, width - 10, ratio, barColor, label);
+        // Row 2: Mech FE bar
+        if (showFe) {
+            float ratio = Math.min(1.0f, Math.max(0.0f, (float) fe / Math.max(1, maxFe)));
+            String label = fe >= 1000 ? ("FE " + (fe / 1000) + "k") : ("FE " + fe);
+            drawCompactBar(g, font, x + 5, cy, width - 10, ratio, 0xFF4CC9F0, label);
+            cy += 11;
+        }
+
+        // Row 2b: Mech Air bar (shown independently of FE bar)
+        if (showAir) {
+            float ratio = Math.min(1.0f, Math.max(0.0f, air / Math.max(1.0f, maxAir)));
+            drawCompactBar(g, font, x + 5, cy, width - 10, ratio, 0xFFF4A261, "AIR " + Math.round(air));
             cy += 11;
         }
 

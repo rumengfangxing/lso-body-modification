@@ -288,9 +288,6 @@ public class BoundAlienHandItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (hand != InteractionHand.OFF_HAND) {
-            return InteractionResultHolder.pass(stack);
-        }
         return onAlienHandUse(level, player, hand, stack);
     }
 

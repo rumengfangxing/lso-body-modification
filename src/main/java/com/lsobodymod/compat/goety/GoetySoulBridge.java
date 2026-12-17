@@ -63,7 +63,7 @@ public final class GoetySoulBridge {
         }
         try {
             Object result = decreaseSoulsNoDiscountMethod.invoke(null, player, toConsume);
-            if (result instanceof Boolean ok && !ok) {
+            if (!Boolean.TRUE.equals(result)) {
                 return 0;
             }
             return toConsume;

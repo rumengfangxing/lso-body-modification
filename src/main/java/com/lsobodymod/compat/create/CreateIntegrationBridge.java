@@ -225,7 +225,7 @@ public final class CreateIntegrationBridge {
                 for (Recipe<Container> recipe : found) {
                     ItemStack result = recipe.getResultItem(level.registryAccess()).copy();
                     if (result.isEmpty()) {
-                        result = recipe.assemble(wrapper, level.registryAccess());
+                        result = recipe.assemble(queryContainer, level.registryAccess());
                     }
                     if (!result.isEmpty()) {
                         matches.add(new SingleSlotMatch(entry.name(), recipe, result));
@@ -324,7 +324,7 @@ public final class CreateIntegrationBridge {
         }
     }
 
-    private static boolean isBacktankStack(ItemStack stack) {
+    public static boolean isBacktankStack(ItemStack stack) {
         return stack != null && !stack.isEmpty()
                 && backtankItemClass != null
                 && backtankItemClass.isInstance(stack.getItem());

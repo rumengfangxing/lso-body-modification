@@ -239,13 +239,16 @@ public final class UpperLimbWeaponHandler {
         }
 
         ItemStack mainHand = player.getMainHandItem();
+        ItemStack offHand = player.getOffhandItem();
         boolean mainIsBoundAlien = BoundAlienHandItem.isBoundAlienHand(mainHand);
-        if (ModList.get().isLoaded("bettercombat") && !mainIsBoundAlien) {
+        boolean offIsBoundAlien = BoundAlienHandItem.isBoundAlienHand(offHand);
+        if (ModList.get().isLoaded("bettercombat") && !mainIsBoundAlien && !offIsBoundAlien) {
             return;
         }
         ProstheticSlot preferredSlot = null;
-        if (mainIsBoundAlien && mainHand.hasTag() && mainHand.getTag() != null) {
-            String side = mainHand.getTag().getString(BoundAlienHandItem.TAG_SOURCE_SIDE);
+        ItemStack tagSource = mainIsBoundAlien ? mainHand : (offIsBoundAlien ? offHand : ItemStack.EMPTY);
+        if (!tagSource.isEmpty() && tagSource.hasTag() && tagSource.getTag() != null) {
+            String side = tagSource.getTag().getString(BoundAlienHandItem.TAG_SOURCE_SIDE);
             if ("LEFT".equalsIgnoreCase(side)) {
                 preferredSlot = ProstheticSlot.LEFT_HAND;
             } else if ("RIGHT".equalsIgnoreCase(side)) {
@@ -254,7 +257,7 @@ public final class UpperLimbWeaponHandler {
         }
         ProstheticSlot[] candidateSlots = preferredSlot != null
                 ? new ProstheticSlot[]{preferredSlot}
-                : new ProstheticSlot[]{ProstheticSlot.LEFT_HAND, ProstheticSlot.RIGHT_HAND};
+                : new ProstheticSlot[]{ProstheticSlot.RIGHT_HAND, ProstheticSlot.LEFT_HAND};
 
         MELEE_DISPATCH_GUARD.set(true);
         try {

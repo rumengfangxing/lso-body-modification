@@ -87,7 +87,9 @@ public final class LimbVitalsHandler {
     @SubscribeEvent
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() != null) {
-            PRE_HURT_ABSORPTION.remove(event.getEntity().getUUID());
+            UUID id = event.getEntity().getUUID();
+            PRE_HURT_ABSORPTION.remove(id);
+            com.lsobodymod.network.GuiActionPacket.clearRateLimit(id);
         }
     }
 

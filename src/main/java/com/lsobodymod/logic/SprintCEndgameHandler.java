@@ -300,17 +300,18 @@ public final class SprintCEndgameHandler {
         float availSU = PowerAndCoreLogic.getAvailableSU(player, cap);
         float upkeepSU = PowerAndCoreLogic.getUpkeepSU(cap);
 
-        // Convert kill souls -> FE (when Goety is loaded, strictly requires real soul deduction;
-        // when Goety is absent, grants a modest kinetic kill-harvest surge of 80 FE).
-        int spentSouls = GoetySoulBridge.isGoetyLoaded() ? GoetySoulBridge.consumeSoulsNoDiscount(player, 5) : 0;
-        float surgeBase = GoetySoulBridge.isGoetyLoaded()
-                ? (spentSouls > 0 ? (120.0f + spentSouls * 35.0f) : 0.0f)
-                : 80.0f;
-        int feGain = surgeBase > 0.0f
-                ? Math.round(GrowthFormulaHelper.computeScaledEffect(surgeBase, 0.45f, 0.40f, cap, availSU, upkeepSU))
-                : 0;
-        if (cap.getMaxFeBuffer() > 0 && feGain > 0) {
-            cap.setFeBuffer(cap.getFeBuffer() + feGain);
+        // Convert kill souls -> FE only when FE buffer actually has room (never waste souls when full or maxFe == 0).
+        if (cap.getMaxFeBuffer() > 0 && cap.getFeBuffer() < cap.getMaxFeBuffer()) {
+            int spentSouls = GoetySoulBridge.isGoetyLoaded() ? GoetySoulBridge.consumeSoulsNoDiscount(player, 5) : 0;
+            float surgeBase = GoetySoulBridge.isGoetyLoaded()
+                    ? (spentSouls > 0 ? (120.0f + spentSouls * 35.0f) : 0.0f)
+                    : 80.0f;
+            int feGain = surgeBase > 0.0f
+                    ? Math.round(GrowthFormulaHelper.computeScaledEffect(surgeBase, 0.45f, 0.40f, cap, availSU, upkeepSU))
+                    : 0;
+            if (feGain > 0) {
+                cap.setFeBuffer(cap.getFeBuffer() + feGain);
+            }
         }
 
         // Synergy with Soul Overload Capacitor: detonate Soul-Electric Arc Nova (costs 120 FE)

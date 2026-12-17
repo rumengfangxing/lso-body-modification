@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.world.InteractionHand;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -32,6 +33,12 @@ public final class ClientScreenEvents {
     private static long lastOpenRequestMs = 0L;
 
     private ClientScreenEvents() {
+    }
+
+    public static void clearClientState() {
+        pendingHealContext = null;
+        pendingHealTimestampMs = 0L;
+        lastOpenRequestMs = 0L;
     }
 
     public static final class PendingHealContext {
@@ -70,13 +77,18 @@ public final class ClientScreenEvents {
         return ctx;
     }
 
-    private static void requestOpenScreen() {
+    private static boolean canRequestOpenScreen() {
+        return Util.getMillis() - lastOpenRequestMs >= OPEN_DEBOUNCE_MS;
+    }
+
+    private static boolean requestOpenScreen() {
         long now = Util.getMillis();
         if (now - lastOpenRequestMs < OPEN_DEBOUNCE_MS) {
-            return;
+            return false;
         }
         lastOpenRequestMs = now;
         ModNetwork.sendToServer(GuiActionPacket.openScreen());
+        return true;
     }
 
     @Mod.EventBusSubscriber(modid = LSOBodyMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
@@ -99,6 +111,11 @@ public final class ClientScreenEvents {
         @SubscribeEvent
         public static void onScreenOpening(ScreenEvent.Opening event) {
             if (event.getNewScreen() instanceof BodyHealthScreen bhs) {
+                // Check debounce BEFORE canceling BodyHealthScreen so rapid clicks never drop the screen or leave stale context
+                if (!canRequestOpenScreen()) {
+                    event.setCanceled(true);
+                    return;
+                }
                 if (bhs instanceof BodyHealthScreenAccess access
                         && access.lsobodymod$getHealingCharges() > 0
                         && access.lsobodymod$getItemRegistryName() != null) {
@@ -115,8 +132,11 @@ public final class ClientScreenEvents {
                 } else {
                     pendingHealContext = null;
                 }
-                event.setCanceled(true);
-                requestOpenScreen();
+                if (requestOpenScreen()) {
+                    event.setCanceled(true);
+                } else {
+                    pendingHealContext = null;
+                }
             }
         }
 
@@ -136,6 +156,11 @@ public final class ClientScreenEvents {
                 pendingHealContext = null;
                 requestOpenScreen();
             }
+        }
+
+        @SubscribeEvent
+        public static void onClientLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+            clearClientState();
         }
     }
 }

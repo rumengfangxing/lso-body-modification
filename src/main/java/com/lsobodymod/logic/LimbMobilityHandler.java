@@ -1,14 +1,11 @@
 package com.lsobodymod.logic;
 
 import com.lsobodymod.LSOBodyMod;
-import com.lsobodymod.api.BodyCapability;
-import com.lsobodymod.api.BodyModApi;
 import com.lsobodymod.api.IBodyModificationCapability;
 import com.lsobodymod.api.LimbState;
 import com.lsobodymod.api.LimbTrackType;
 import com.lsobodymod.api.ProstheticSlot;
 import com.lsobodymod.capability.BodyModificationProvider;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;

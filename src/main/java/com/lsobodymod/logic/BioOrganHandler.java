@@ -1,7 +1,9 @@
 package com.lsobodymod.logic;
 
 import com.lsobodymod.LSOBodyMod;
+import com.lsobodymod.api.BodyModApi;
 import com.lsobodymod.api.IBodyModificationCapability;
+import com.lsobodymod.api.IBodyPartBehavior;
 import com.lsobodymod.api.InterfaceSlot;
 import com.lsobodymod.api.LimbState;
 import com.lsobodymod.api.LimbTrackType;
@@ -174,8 +176,21 @@ public final class BioOrganHandler {
                     break;
                 }
             }
+            // Apply external API part stability drain multipliers (e.g. FIB-mod mycelial_shoulder_tendril -25%)
+            for (InterfaceSlot slot : InterfaceSlot.values()) {
+                OrganMountState m = cap.getOrganMount(slot);
+                if (m.isActive() && m.hasOrgan()) {
+                    IBodyPartBehavior behavior = BodyModApi.getPartBehavior(m.getOrganStack());
+                    if (behavior != null) {
+                        float apiMult = behavior.getStabilityDrainMultiplier(cap, m.getOrganStack());
+                        if (Float.isFinite(apiMult) && apiMult > 0.0f) {
+                            mult *= apiMult;
+                        }
+                    }
+                }
+            }
         }
-        return mult;
+        return Math.max(0.15f, mult);
     }
 
     /**

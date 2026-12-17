@@ -201,41 +201,57 @@ public final class SlotCompatibilityValidator {
             return false;
         }
 
-        // Check API-registered organ behavior first
+        boolean isBioOrgan = organStack.is(ModTags.Items.ORGANS_BIO);
+        boolean isMechOrgan = organStack.is(ModTags.Items.ORGANS_MECH);
+
+        // Check API-registered organ behavior first, while STILL enforcing InterfaceNature & uniqueness below
         IBodyPartBehavior apiBehavior = BodyModApi.getPartBehavior(organStack);
-        if (apiBehavior != null && apiBehavior.canInstallInInterfaceSlot(cap, slot, organStack)) {
+        boolean apiApproved = false;
+        if (apiBehavior != null) {
+            if (!apiBehavior.canInstallInInterfaceSlot(cap, slot, organStack)) {
+                return false;
+            }
             IBodyTrackDefinition trackDef = BodyModApi.getTrack(apiBehavior.getTrackId());
             if (trackDef != null && trackDef.requiresPurification()
                     && (!organStack.hasTag() || !organStack.getTag().getBoolean("lsobodymod_purified"))) {
                 return false;
             }
-            return true;
+            boolean apiIsMech = trackDef != null && trackDef.requiresWrenchToStrip();
+            if (nature == InterfaceNature.MECHANICAL && !apiIsMech) {
+                return false;
+            }
+            if (nature == InterfaceNature.BIONIC && apiIsMech) {
+                return false;
+            }
+            isMechOrgan = apiIsMech;
+            isBioOrgan = !apiIsMech;
+            apiApproved = true;
         }
 
-        boolean isBioOrgan = organStack.is(ModTags.Items.ORGANS_BIO);
-        boolean isMechOrgan = organStack.is(ModTags.Items.ORGANS_MECH);
-        if (!isBioOrgan && !isMechOrgan) {
-            return false;
-        }
-        if (isBioOrgan && organStack.getItem() instanceof com.lsobodymod.item.BioOrganItem
-                && (!organStack.hasTag() || !organStack.getTag().getBoolean("lsobodymod_purified"))) {
-            return false;
-        }
-        if (nature == InterfaceNature.MECHANICAL && !isMechOrgan) {
-            return false;
-        }
-        if (nature == InterfaceNature.MECHANICAL && isBioOrgan) {
-            return false;
-        }
-        if (nature == InterfaceNature.BIONIC && !isBioOrgan) {
-            return false;
-        }
+        if (!apiApproved) {
+            if (!isBioOrgan && !isMechOrgan) {
+                return false;
+            }
+            if (isBioOrgan && organStack.getItem() instanceof com.lsobodymod.item.BioOrganItem
+                    && (!organStack.hasTag() || !organStack.getTag().getBoolean("lsobodymod_purified"))) {
+                return false;
+            }
+            if (nature == InterfaceNature.MECHANICAL && !isMechOrgan) {
+                return false;
+            }
+            if (nature == InterfaceNature.MECHANICAL && isBioOrgan) {
+                return false;
+            }
+            if (nature == InterfaceNature.BIONIC && !isBioOrgan) {
+                return false;
+            }
 
-        boolean slotMatch = organStack.is(slot.getAnatomicalTag())
-                || (slot.isPrimaryCoreSlot() && organStack.is(ModTags.Items.ORGAN_CORE_PRIMARY))
-                || (slot.isSecondaryCoreSlot() && organStack.is(ModTags.Items.ORGAN_CORE_SECONDARY));
-        if (!slotMatch) {
-            return false;
+            boolean slotMatch = organStack.is(slot.getAnatomicalTag())
+                    || (slot.isPrimaryCoreSlot() && organStack.is(ModTags.Items.ORGAN_CORE_PRIMARY))
+                    || (slot.isSecondaryCoreSlot() && organStack.is(ModTags.Items.ORGAN_CORE_SECONDARY));
+            if (!slotMatch) {
+                return false;
+            }
         }
 
         boolean isPairedSymmetricMech = isMechOrgan

@@ -1,6 +1,7 @@
 package com.lsobodymod.api;
 
 import com.lsobodymod.LSOBodyMod;
+import com.lsobodymod.logic.PowerAndCoreLogic;
 import com.lsobodymod.registry.ModTags;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -202,6 +203,9 @@ public final class BodyModApi {
                 continue;
             }
             ItemStack organ = mount.getOrganStack();
+            if (organ.is(ModTags.Items.ORGANS_MECH) && !PowerAndCoreLogic.isOrganPowered(cap, slot)) {
+                continue;
+            }
             if (organ.is(ModTags.Items.PROVIDES_FINE_MANIPULATION)) {
                 caps.add(BodyCapability.FINE_MANIPULATION);
             }
@@ -236,6 +240,9 @@ public final class BodyModApi {
                 continue;
             }
             ItemStack organ = mount.getOrganStack();
+            if (organ.is(ModTags.Items.ORGANS_MECH) && !PowerAndCoreLogic.isOrganPowered(cap, slot)) {
+                continue;
+            }
             if (organ.is(ModTags.Items.PROVIDES_FINE_MANIPULATION)) {
                 return true;
             }
