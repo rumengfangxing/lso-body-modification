@@ -82,7 +82,7 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
     private static final ResourceLocation WHITE_TEXTURE =
             new ResourceLocation("minecraft", "textures/misc/white.png");
     private static final Map<ResourceLocation, Boolean> GEO_AVAILABILITY_CACHE = new ConcurrentHashMap<>();
-    private static final Map<Class<?>, Method> VALUE_GET_METHOD_CACHE = new ConcurrentHashMap<>();
+    private static final Map<Class<?>, Method> VALUE_GETTER_CACHE = new ConcurrentHashMap<>();
     private static volatile Method kfStartValueMethod;
     private static volatile Method kfEndValueMethod;
     private static volatile boolean reflectionResolved;
@@ -767,7 +767,7 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
         poseStack.scale(1.0F, -1.0F, 1.0F);
         for (GeoBone bone : baked.topLevelBones()) {
             renderGeoBone(poseStack, bone, buffer, packedLight, OverlayTexture.NO_OVERLAY,
-                    boneAnimMap, animTick, tint[0], tint[1], tint[2], hideDistalSubBones);
+                    geoLoc, boneAnimMap, animState, animTick, ageInTicks, tint[0], tint[1], tint[2], hideDistalSubBones);
         }
 
         boolean glowExists = glowLoc != null && GEO_AVAILABILITY_CACHE.computeIfAbsent(
@@ -778,7 +778,7 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
             VertexConsumer glowBuffer = bufferSource.getBuffer(EmissiveRenderTypes.glowmaskNoCull(glowLoc));
             for (GeoBone bone : baked.topLevelBones()) {
                 renderGeoBone(poseStack, bone, glowBuffer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
-                        boneAnimMap, animTick, 1.0f, 1.0f, 1.0f, hideDistalSubBones);
+                        geoLoc, boneAnimMap, animState, animTick, ageInTicks, 1.0f, 1.0f, 1.0f, hideDistalSubBones);
             }
         }
         poseStack.popPose();
@@ -818,8 +818,11 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
                                       VertexConsumer buffer,
                                       int packedLight,
                                       int packedOverlay,
+                                      ResourceLocation geoLoc,
                                       Map<String, BoneAnimation> boneAnimMap,
+                                      AnimState animState,
                                       double animTick,
+                                      float ageInTicks,
                                       float r, float g, float b,
                                       boolean hideDistalSubBones) {
         if (bone.isHidden() || Boolean.TRUE.equals(bone.shouldNeverRender())) {
@@ -830,15 +833,15 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
         }
         BoneSnapshot snap = bone.getInitialSnapshot();
         BoneAnimation ba = boneAnimMap != null ? boneAnimMap.get(bone.getName()) : null;
+        boolean modified = false;
         if (ba != null && snap != null) {
-            applyBoneAnimation(bone, snap, ba, animTick);
+            applyBoneAnimation(bone, snap, ba, animTick, ProceduralMechAnimator.isProceduralSpinnerBone(bone.getName()));
+            modified = true;
+        }
+        if (snap != null && ProceduralMechAnimator.applyProceduralBoneMotion(bone, snap, geoLoc, ba, animState, ageInTicks)) {
+            modified = true;
         }
         try {
-            if (Math.abs(bone.getScaleX()) < 1.0e-4f
-                    || Math.abs(bone.getScaleY()) < 1.0e-4f
-                    || Math.abs(bone.getScaleZ()) < 1.0e-4f) {
-                return;
-            }
             poseStack.pushPose();
             RenderUtils.prepMatrixForBone(poseStack, bone);
             if (!bone.isHidingChildren()) {
@@ -849,12 +852,12 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
                 }
                 for (GeoBone child : bone.getChildBones()) {
                     renderGeoBone(poseStack, child, buffer, packedLight, packedOverlay,
-                            boneAnimMap, animTick, r, g, b, hideDistalSubBones);
+                            geoLoc, boneAnimMap, animState, animTick, ageInTicks, r, g, b, hideDistalSubBones);
                 }
             }
             poseStack.popPose();
         } finally {
-            if (ba != null && snap != null) {
+            if (modified && snap != null) {
                 bone.setRotX(snap.getRotX());
                 bone.setRotY(snap.getRotY());
                 bone.setRotZ(snap.getRotZ());
@@ -869,9 +872,9 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
-    private static void applyBoneAnimation(GeoBone bone, BoneSnapshot snap, BoneAnimation ba, double animTick) {
+    private static void applyBoneAnimation(GeoBone bone, BoneSnapshot snap, BoneAnimation ba, double animTick, boolean skipRotation) {
         KeyframeStack rot = ba.rotationKeyFrames();
-        if (rot != null) {
+        if (rot != null && !skipRotation) {
             bone.setRotX(snap.getRotX() + (float) sampleKeyframes(rot.xKeyframes(), animTick, 0.0));
             bone.setRotY(snap.getRotY() + (float) sampleKeyframes(rot.yKeyframes(), animTick, 0.0));
             bone.setRotZ(snap.getRotZ() + (float) sampleKeyframes(rot.zKeyframes(), animTick, 0.0));
@@ -922,34 +925,10 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
         try {
             kfStartValueMethod = Keyframe.class.getMethod("startValue");
             kfEndValueMethod = Keyframe.class.getMethod("endValue");
-        } catch (ReflectiveOperationException ignored) {
-            kfStartValueMethod = null;
-            kfEndValueMethod = null;
+        } catch (ReflectiveOperationException e) {
+            LSOBodyMod.LOGGER.warn("[BodyModRenderLayer] Failed to resolve Keyframe value getters: {}", e.getMessage());
         }
         reflectionResolved = true;
-    }
-
-    private static Method resolveValueGetMethod(Class<?> clazz) {
-        return VALUE_GET_METHOD_CACHE.computeIfAbsent(clazz, c -> {
-            for (Class<?> cur = c; cur != null; cur = cur.getSuperclass()) {
-                for (Class<?> iface : cur.getInterfaces()) {
-                    try {
-                        return iface.getMethod("get");
-                    } catch (NoSuchMethodException ignored) {
-                    }
-                }
-                try {
-                    Method m = cur.getMethod("get");
-                    try {
-                        m.setAccessible(true);
-                    } catch (RuntimeException ignored) {
-                    }
-                    return m;
-                } catch (NoSuchMethodException ignored) {
-                }
-            }
-            return null;
-        });
     }
 
     private static double evalKeyframeValue(Method getter, Object kf, double fallback) {
@@ -964,7 +943,15 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
             if (valObj instanceof Number num) {
                 return num.doubleValue();
             }
-            Method getMethod = resolveValueGetMethod(valObj.getClass());
+            Method getMethod = VALUE_GETTER_CACHE.computeIfAbsent(valObj.getClass(), cls -> {
+                try {
+                    Method m = cls.getMethod("get");
+                    m.setAccessible(true);
+                    return m;
+                } catch (ReflectiveOperationException ignored) {
+                    return null;
+                }
+            });
             if (getMethod != null) {
                 Object res = getMethod.invoke(valObj);
                 if (res instanceof Number num) {
@@ -1010,6 +997,7 @@ public class BodyModRenderLayer extends RenderLayer<AbstractClientPlayer, Player
 
     public static void clearGeoCache() {
         GEO_AVAILABILITY_CACHE.clear();
+        ProceduralMechAnimator.clearCache();
     }
 
     private static void renderProstheticPlaceholder(PoseStack poseStack,
