@@ -79,7 +79,7 @@ public final class HandLockHandler {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onLivingDeath(LivingDeathEvent event) {
         if (event.getEntity() instanceof Player player && !player.level().isClientSide()) {
-            boolean changed = scrubStrayBoundItems(player);
+            boolean changed = scrubStrayBoundItems(player, false);
             if (clearOffhandBound(player)) {
                 changed = true;
             }

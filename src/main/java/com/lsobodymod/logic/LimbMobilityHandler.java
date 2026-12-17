@@ -1,6 +1,8 @@
 package com.lsobodymod.logic;
 
 import com.lsobodymod.LSOBodyMod;
+import com.lsobodymod.api.BodyCapability;
+import com.lsobodymod.api.BodyModApi;
 import com.lsobodymod.api.IBodyModificationCapability;
 import com.lsobodymod.api.LimbState;
 import com.lsobodymod.api.LimbTrackType;

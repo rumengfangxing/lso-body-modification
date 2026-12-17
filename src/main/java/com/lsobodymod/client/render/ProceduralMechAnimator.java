@@ -149,10 +149,13 @@ public final class ProceduralMechAnimator {
 
     @SuppressWarnings("rawtypes")
     private static boolean hasAuthoredPositionMotion(@Nullable BoneAnimation ba) {
-        if (ba == null || ba.positionKeyFrames() == null) {
+        if (ba == null) {
             return false;
         }
         KeyframeStack pos = ba.positionKeyFrames();
+        if (pos == null) {
+            return false;
+        }
         return BodyModRenderLayer.hasNonZeroKeyframeMotion(pos.xKeyframes())
                 || BodyModRenderLayer.hasNonZeroKeyframeMotion(pos.yKeyframes())
                 || BodyModRenderLayer.hasNonZeroKeyframeMotion(pos.zKeyframes());
@@ -160,10 +163,13 @@ public final class ProceduralMechAnimator {
 
     @SuppressWarnings("rawtypes")
     private static boolean hasAuthoredRotationMotion(@Nullable BoneAnimation ba) {
-        if (ba == null || ba.rotationKeyFrames() == null) {
+        if (ba == null) {
             return false;
         }
         KeyframeStack rot = ba.rotationKeyFrames();
+        if (rot == null) {
+            return false;
+        }
         return BodyModRenderLayer.hasNonZeroKeyframeMotion(rot.xKeyframes())
                 || BodyModRenderLayer.hasNonZeroKeyframeMotion(rot.yKeyframes())
                 || BodyModRenderLayer.hasNonZeroKeyframeMotion(rot.zKeyframes());
@@ -240,19 +246,21 @@ public final class ProceduralMechAnimator {
         if ("induction_ring".equals(boneName) || "discharge_ring".equals(boneName) || "rectifier_ring".equals(boneName)) {
             return Axis.Z;
         }
-        if (ba != null && ba.rotationKeyFrames() != null) {
+        if (ba != null) {
             KeyframeStack rot = ba.rotationKeyFrames();
-            double magX = BodyModRenderLayer.getKeyframeMagnitude(rot.xKeyframes());
-            double magY = BodyModRenderLayer.getKeyframeMagnitude(rot.yKeyframes());
-            double magZ = BodyModRenderLayer.getKeyframeMagnitude(rot.zKeyframes());
-            if (magZ > 1e-4 && magZ >= magX && magZ >= magY) {
-                return Axis.Z;
-            }
-            if (magY > 1e-4 && magY >= magX && magY >= magZ) {
-                return Axis.Y;
-            }
-            if (magX > 1e-4) {
-                return Axis.X;
+            if (rot != null) {
+                double magX = BodyModRenderLayer.getKeyframeMagnitude(rot.xKeyframes());
+                double magY = BodyModRenderLayer.getKeyframeMagnitude(rot.yKeyframes());
+                double magZ = BodyModRenderLayer.getKeyframeMagnitude(rot.zKeyframes());
+                if (magZ > 1e-4 && magZ >= magX && magZ >= magY) {
+                    return Axis.Z;
+                }
+                if (magY > 1e-4 && magY >= magX && magY >= magZ) {
+                    return Axis.Y;
+                }
+                if (magX > 1e-4) {
+                    return Axis.X;
+                }
             }
         }
         if (geoLoc != null) {
