@@ -272,5 +272,6 @@
   "subtitles.lsobodymod.mech_pneumatic_hiss": "Pneumatic valve hisses",
   "subtitles.lsobodymod.bio_flesh_graft": "Biological tissue grafted",
   "subtitles.lsobodymod.bio_rejection_pulse": "Biological organ pulses",
-  "subtitles.lsobodymod.alien_slash_whoosh": "Alien claw slashes"
+  "subtitles.lsobodymod.alien_slash_whoosh": "Alien claw slashes",
+  "message.lsobodymod.menu_resynced": "Interface state resynced. Please try again."
 }

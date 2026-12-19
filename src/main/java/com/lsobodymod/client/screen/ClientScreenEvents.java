@@ -7,6 +7,7 @@ import com.lsobodymod.network.ModNetwork;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.InteractionHand;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -31,6 +32,7 @@ public final class ClientScreenEvents {
     private static PendingHealContext pendingHealContext;
     private static long pendingHealTimestampMs = 0L;
     private static long lastOpenRequestMs = 0L;
+    private static int deferredOpenScreenTicks = 0;
 
     private ClientScreenEvents() {
     }
@@ -39,6 +41,7 @@ public final class ClientScreenEvents {
         pendingHealContext = null;
         pendingHealTimestampMs = 0L;
         lastOpenRequestMs = 0L;
+        deferredOpenScreenTicks = 0;
     }
 
     public static final class PendingHealContext {
@@ -87,6 +90,17 @@ public final class ClientScreenEvents {
             return false;
         }
         lastOpenRequestMs = now;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null
+                && !(mc.screen instanceof PlayerLimbsScreen)
+                && (mc.screen instanceof AbstractContainerScreen<?> || mc.player.containerMenu != mc.player.inventoryMenu)) {
+            // Close any existing container first and wait 1 tick so ServerboundContainerClosePacket
+            // cannot race ahead of or arrive after OPEN_SCREEN and reset PlayerLimbsMenu to InventoryMenu.
+            mc.player.closeContainer();
+            deferredOpenScreenTicks = 1;
+            return true;
+        }
+        deferredOpenScreenTicks = 0;
         ModNetwork.sendToServer(GuiActionPacket.openScreen());
         return true;
     }
@@ -149,7 +163,18 @@ public final class ClientScreenEvents {
                 pendingHealContext = null;
             }
             Minecraft mc = Minecraft.getInstance();
-            if (mc.player == null || mc.screen != null) {
+            if (mc.player == null) {
+                deferredOpenScreenTicks = 0;
+                return;
+            }
+            if (deferredOpenScreenTicks > 0) {
+                deferredOpenScreenTicks--;
+                if (deferredOpenScreenTicks == 0) {
+                    ModNetwork.sendToServer(GuiActionPacket.openScreen());
+                }
+                return;
+            }
+            if (mc.screen != null) {
                 return;
             }
             if (KeyMappingRegistry.showBodyHealth != null && KeyMappingRegistry.showBodyHealth.consumeClick()) {

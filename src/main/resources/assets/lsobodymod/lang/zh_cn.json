@@ -272,5 +272,6 @@
   "subtitles.lsobodymod.mech_pneumatic_hiss": "气压阀泄压",
   "subtitles.lsobodymod.bio_flesh_graft": "血肉组织嫁接",
   "subtitles.lsobodymod.bio_rejection_pulse": "生物器官排异脉动",
-  "subtitles.lsobodymod.alien_slash_whoosh": "异形利爪挥砍"
+  "subtitles.lsobodymod.alien_slash_whoosh": "异形利爪挥砍",
+  "message.lsobodymod.menu_resynced": "界面状态已重新同步，请再试一次。"
 }
